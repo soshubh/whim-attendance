@@ -6,7 +6,7 @@ import { getAttendanceHandle } from "@/lib/attendance-handle";
 import { isAdminProfile } from "@/lib/admin-access";
 import {
   isOnboardingComplete,
-  type ShortcutTokenRecord,
+  getShortcutForUser,
   requireAuthenticatedContext,
 } from "@/lib/auth";
 import { getEnv } from "@/lib/env";
@@ -60,13 +60,9 @@ export async function AttendanceDashboardPage({ expectedHandle }: { expectedHand
     INITIAL_MONTH_WINDOW.after,
   );
 
-  const [{ data: shortcutToken }, { data: monthlyLogs }, settings] =
+  const [shortcutToken, { data: monthlyLogs }, settings] =
     await Promise.all([
-      db
-        .from("shortcut_tokens")
-        .select("token, is_active")
-        .eq("user_id", user.id)
-        .maybeSingle<ShortcutTokenRecord>(),
+      getShortcutForUser(user.id),
       db
         .from("attendance_logs")
         .select("id, event_type, event_time, leave_category, event_label")

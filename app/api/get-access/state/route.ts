@@ -4,7 +4,7 @@ import { isAdminProfile } from "@/lib/admin-access";
 import {
   isOnboardingComplete,
   type ProfileRecord,
-  type ShortcutTokenRecord,
+  getShortcutForUser,
 } from "@/lib/auth";
 import { sessionClient } from "@/lib/session";
 
@@ -19,17 +19,13 @@ export async function GET() {
   }
 
 
-  const [{ data: profile }, { data: shortcutToken }] = await Promise.all([
+  const [{ data: profile }, shortcutToken] = await Promise.all([
     db
       .from("profiles")
       .select("id, full_name, onboarding_completed, role, is_deactivated")
       .eq("id", user.id)
       .maybeSingle<ProfileRecord>(),
-    db
-      .from("shortcut_tokens")
-      .select("token, is_active")
-      .eq("user_id", user.id)
-      .maybeSingle<ShortcutTokenRecord>(),
+    getShortcutForUser(user.id),
   ]);
 
   if (profile?.is_deactivated) {

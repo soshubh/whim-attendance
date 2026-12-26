@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { generateShortcutToken } from "@/lib/auth";
+import { ensureShortcutTokenForUser } from "@/lib/auth";
 import { database } from "@/lib/rushdb";
 import { sessionClient } from "@/lib/session";
 
@@ -48,14 +48,6 @@ export async function POST(request: Request) {
     .eq("user_id", user.id)
     .maybeSingle<ExistingOfficeSettings>();
 
-  const { data: existingToken } = await admin
-    .from("shortcut_tokens")
-    .select("token")
-    .eq("user_id", user.id)
-    .maybeSingle<{ token: string }>();
-
-  const token = existingToken?.token ?? generateShortcutToken();
-
   const profileResult = await admin.from("profiles").upsert(
     {
       id: user.id,
@@ -88,17 +80,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: officeResult.error.message }, { status: 500 });
   }
 
-  if (!existingToken) {
-    const tokenResult = await admin.from("shortcut_tokens").insert({
-      user_id: user.id,
-      token,
-      is_active: true,
-    });
-
-    if (tokenResult.error) {
-      return NextResponse.json({ error: tokenResult.error.message }, { status: 500 });
-    }
-  }
-
+  const { token } = await ensureShortcutTokenForUser(user.id);
   return NextResponse.json({ ok: true, token });
 }

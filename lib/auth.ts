@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { database } from "@/lib/rushdb";
+import { atomic, findRecords, saveRecord } from "@/lib/rushdb";
 import { sessionClient, type User } from "@/lib/session";
 
 export type ProfileRecord = {
@@ -85,7 +85,7 @@ export async function requireAuthenticatedUser() {
   return user;
 }
 
-export function generateShortcutToken() {
+function generateShortcutToken() {
   const bytes = crypto.getRandomValues(new Uint8Array(SHORTCUT_TOKEN_LENGTH));
 
   return Array.from(bytes, (byte) =>
@@ -97,71 +97,47 @@ function isShortShortcutToken(token: string) {
   return token.length === SHORTCUT_TOKEN_LENGTH && /^[A-Za-z0-9]+$/.test(token);
 }
 
+const shortcutLabel = "Whim_shortcut_tokens";
+
+function preferredShortcut(rows: Awaited<ReturnType<typeof findRecords>>) {
+  // Concurrent setup requests may have issued several working links.
+  return rows.sort((a, b) =>
+    Number(b.values.is_active === true) - Number(a.values.is_active === true) ||
+    String(a.values.created_at ?? "").localeCompare(String(b.values.created_at ?? "")) ||
+    a.target.localeCompare(b.target)
+  )[0];
+}
+
+function shortcutValue(row: ReturnType<typeof preferredShortcut> | undefined): ShortcutTokenRecord | null {
+  if (!row || typeof row.values.token !== "string" || !isShortShortcutToken(row.values.token))
+    return null;
+  return { token: row.values.token, is_active: row.values.is_active === true };
+}
+
+export async function getShortcutForUser(userId: string) {
+  const rows = await findRecords(shortcutLabel, { user_id: userId });
+  return shortcutValue(preferredShortcut(rows));
+}
+
 export async function ensureShortcutTokenForUser(userId: string) {
-  const admin = database();
+  return atomic(async (tx) => {
+    const rows = await findRecords(shortcutLabel, { user_id: userId }, tx);
+    const row = preferredShortcut(rows);
+    const existing = shortcutValue(row);
+    if (existing) return existing;
 
-  const { data: existingToken, error: existingTokenError } = await admin
-    .from("shortcut_tokens")
-    .select("token, is_active")
-    .eq("user_id", userId)
-    .maybeSingle<ShortcutTokenRecord>();
-
-  if (existingTokenError) {
-    throw existingTokenError;
-  }
-
-  if (existingToken && isShortShortcutToken(existingToken.token)) {
-    return existingToken;
-  }
-
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    const token = generateShortcutToken();
-    const tokenPayload = {
-      user_id: userId,
-      token,
-      is_active: existingToken?.is_active ?? true,
+    const shortcut = {
+      token: generateShortcutToken(),
+      is_active: row ? row.values.is_active === true : true,
     };
-
-    if (existingToken) {
-      const { data: updatedToken, error: updatedTokenError } = await admin
-        .from("shortcut_tokens")
-        .update({
-          token,
-          is_active: existingToken.is_active,
-        })
-        .eq("user_id", userId)
-        .select("token, is_active")
-        .single<ShortcutTokenRecord>();
-
-      if (!updatedTokenError) {
-        return updatedToken;
-      }
-
-      if ((updatedTokenError as { code?: string }).code === "23505") {
-        continue;
-      }
-
-      throw updatedTokenError;
-    }
-
-    const { data: createdToken, error: createdTokenError } = await admin
-      .from("shortcut_tokens")
-      .insert(tokenPayload)
-      .select("token, is_active")
-      .single<ShortcutTokenRecord>();
-
-    if (!createdTokenError) {
-      return createdToken;
-    }
-
-    if ((createdTokenError as { code?: string }).code === "23505") {
-      continue;
-    }
-
-    throw createdTokenError;
-  }
-
-  throw new Error("Could not generate a unique shortcut token.");
+    await saveRecord(shortcutLabel, {
+      id: row?.values.id ?? crypto.randomUUID(),
+      created_at: row?.values.created_at ?? new Date().toISOString(),
+      user_id: userId,
+      ...shortcut,
+    }, tx, row);
+    return shortcut;
+  });
 }
 
 export function isOnboardingComplete(params: {
