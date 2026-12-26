@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { assertAdminAccess } from "@/lib/admin-access";
-import { createSupabaseAdminClient } from "@/lib/supabase-admin";
-import { createSupabaseServerClient } from "@/lib/supabase-server";
+import { database } from "@/lib/rushdb";
+import { sessionClient } from "@/lib/session";
 
 type Context = {
   params: Promise<{ id: string }>;
@@ -24,11 +24,11 @@ export async function PATCH(request: NextRequest, context: Context) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
 
-  const supabase = await createSupabaseServerClient();
+  const db = await sessionClient();
   const {
     data: { user: currentUser },
-  } = await supabase.auth.getUser();
-  const admin = createSupabaseAdminClient();
+  } = await db.auth.getUser();
+  const admin = database();
 
   try {
     if (body.role) {
@@ -59,14 +59,6 @@ export async function PATCH(request: NextRequest, context: Context) {
           { error: "You cannot deactivate your own account." },
           { status: 400 },
         );
-      }
-
-      const { error: authError } = await admin.auth.admin.updateUserById(id, {
-        ban_duration: body.deactivated ? "876000h" : "none",
-      });
-
-      if (authError) {
-        throw authError;
       }
 
       const { error: profileError } = await admin

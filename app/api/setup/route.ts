@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { generateShortcutToken } from "@/lib/auth";
-import { createSupabaseAdminClient } from "@/lib/supabase-admin";
-import { createSupabaseServerClient } from "@/lib/supabase-server";
+import { database } from "@/lib/rushdb";
+import { sessionClient } from "@/lib/session";
 
 type ExistingOfficeSettings = {
   office_name: string | null;
@@ -14,10 +14,10 @@ type ExistingOfficeSettings = {
 };
 
 export async function POST(request: Request) {
-  const supabase = await createSupabaseServerClient();
+  const db = await sessionClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await db.auth.getUser();
 
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Full name is required." }, { status: 400 });
   }
 
-  const admin = createSupabaseAdminClient();
+  const admin = database();
   const now = new Date().toISOString();
 
   const { data: existingOfficeSettings } = await admin

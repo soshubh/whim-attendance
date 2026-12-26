@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { startTransition, useEffect } from "react";
 
-import { createSupabaseBrowserClient } from "@/lib/supabase-browser";
 
 type DashboardLiveRefreshProps = {
   userId: string;
@@ -13,7 +12,6 @@ export function DashboardLiveRefresh({ userId }: DashboardLiveRefreshProps) {
   const router = useRouter();
 
   useEffect(() => {
-    const supabase = createSupabaseBrowserClient();
 
     function refreshDashboard() {
       startTransition(() => {
@@ -21,22 +19,12 @@ export function DashboardLiveRefresh({ userId }: DashboardLiveRefreshProps) {
       });
     }
 
-    const channel = supabase
-      .channel("attendance-logs-" + userId)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "attendance_logs",
-          filter: "user_id=eq." + userId,
-        },
-        refreshDashboard,
-      )
-      .subscribe();
+    const timer = window.setInterval(() => {
+      if (!document.hidden) refreshDashboard();
+    }, 30000);
 
     return () => {
-      void supabase.removeChannel(channel);
+      window.clearInterval(timer);
     };
   }, [router, userId]);
 

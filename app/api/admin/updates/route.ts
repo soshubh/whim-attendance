@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { assertAdminAccess } from "@/lib/admin-access";
-import { createSupabaseAdminClient } from "@/lib/supabase-admin";
-import type { PostgrestError } from "@supabase/supabase-js";
+import { database } from "@/lib/rushdb";
+
 
 type ProductUpdateRow = {
   id: string;
@@ -35,10 +35,10 @@ function getErrorMessage(error: unknown) {
   if (!error) return "Unknown error";
 
   if (typeof error === "object" && error !== null) {
-    const postgrest = error as Partial<PostgrestError> & { message?: unknown };
+    const detail = error as { message?: unknown };
 
-    if (typeof postgrest.message === "string" && postgrest.message.trim()) {
-      return postgrest.message;
+    if (typeof detail.message === "string" && detail.message.trim()) {
+      return detail.message;
     }
   }
 
@@ -54,7 +54,7 @@ export async function GET() {
   if (unauthorized) return unauthorized;
 
   try {
-    const admin = createSupabaseAdminClient();
+    const admin = database();
     const { data, error } = await admin
       .from("product_updates")
       .select("id, meta, title, copy, published_at, created_at")
@@ -97,7 +97,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const admin = createSupabaseAdminClient();
+    const admin = database();
     const { data, error } = await admin
       .from("product_updates")
       .insert({

@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { assertAdminAccess } from "@/lib/admin-access";
-import { createSupabaseAdminClient } from "@/lib/supabase-admin";
-import { createSupabaseServerClient } from "@/lib/supabase-server";
+import { database } from "@/lib/rushdb";
+import { sessionClient } from "@/lib/session";
 
 type AdminUserRow = {
   id: string;
@@ -73,11 +73,11 @@ export async function GET() {
   if (unauthorized) return unauthorized;
 
   try {
-    const admin = createSupabaseAdminClient();
-    const supabase = await createSupabaseServerClient();
+    const admin = database();
+    const db = await sessionClient();
     const {
       data: { user: currentUser },
-    } = await supabase.auth.getUser();
+    } = await db.auth.getUser();
     const nowIso = new Date().toISOString();
 
     const [
@@ -86,7 +86,7 @@ export async function GET() {
       { data: officeSettings, error: officeSettingsError },
       { data: attendanceLogs, error: attendanceLogsError },
     ] = await Promise.all([
-      admin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+      admin.from("profiles").select("id,email,created_at,last_sign_in_at"),
       admin
         .from("profiles")
         .select("id, full_name, onboarding_completed, role, email, is_deactivated, updated_at"),
@@ -140,7 +140,7 @@ export async function GET() {
       }
     }
 
-    const rows: AdminUserRow[] = (authUsers.users ?? [])
+    const rows: AdminUserRow[] = (authUsers ?? [])
       .map((user) => {
         const profile = profileMap.get(user.id);
         const setupUpdatedAt = setupMap.get(user.id) ?? null;
@@ -150,16 +150,12 @@ export async function GET() {
           setupUpdatedAt,
           profileUpdatedAt,
         ]);
-        const identities = user.identities?.map((identity) => identity.provider).filter(Boolean) ?? [];
-        const providers = Array.from(new Set(identities.length ? identities : user.app_metadata?.providers ?? []));
-        const isDeactivated =
-          profile?.isDeactivated ||
-          (typeof user.banned_until === "string" &&
-            new Date(user.banned_until).getTime() > Date.now());
+        const providers = ["email"];
+        const isDeactivated = Boolean(profile?.isDeactivated);
 
         return {
           id: user.id,
-          fullName: profile?.fullName ?? user.user_metadata.full_name ?? null,
+          fullName: profile?.fullName ?? null,
           email: profile?.email ?? user.email ?? null,
           role: normalizeRole(profile?.role),
           providers,
@@ -167,7 +163,7 @@ export async function GET() {
           lastLoginAt: user.last_sign_in_at ?? null,
           lastActiveAt,
           onboardingStage: getOnboardingStage({
-            fullName: profile?.fullName ?? user.user_metadata.full_name ?? null,
+            fullName: profile?.fullName ?? null,
             onboardingCompleted: profile?.onboardingCompleted ?? false,
             setupUpdatedAt,
           }),

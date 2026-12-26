@@ -1,0 +1,158 @@
+import ts from "typescript";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+const requireNode = createRequire(import.meta.url);
+const jar = new Map();
+const mocks = {
+  "next/headers": {
+    cookies: async () => ({
+      get: (k) => (jar.has(k) ? { value: jar.get(k) } : undefined),
+      set: (k, v) => jar.set(k, v),
+      delete: (k) => jar.delete(k),
+    }),
+  },
+};
+const store = new Map();
+const byLabel = (label) =>
+  [...store.values()].filter((row) => row.label === label);
+mocks["@rushdb/javascript-sdk"] = {
+  RushDB: class {
+    tx = {
+      begin: async () => ({ commit: async () => {}, rollback: async () => {} }),
+    };
+    records = {
+      async find({ labels, where, skip, limit }) {
+        const rows = byLabel(labels[0]).filter((row) =>
+          Object.entries(where).every(([k, v]) => row.data[k] === v),
+        );
+        return { data: rows.slice(skip, skip + limit), total: rows.length };
+      },
+      async create({ label, data }) {
+        const id = crypto.randomUUID();
+        store.set(id, { label, data, id });
+      },
+      async set({ target, label, data }) {
+        assert.ok(store.has(target));
+        store.set(target, { label, data, id: target });
+      },
+      async deleteById(id) {
+        assert.ok(store.delete(id));
+      },
+    };
+  },
+};
+function load(path) {
+  const js = ts.transpileModule(readFileSync(path, "utf8"), {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+    },
+  }).outputText;
+  const out = {};
+  new Function("require", "exports", js)(
+    (k) => mocks[k] ?? requireNode(k),
+    out,
+  );
+  return out;
+}
+mocks["./rushdb"] = mocks["@/lib/rushdb"] = load("lib/rushdb.ts");
+const session = (mocks["@/lib/session"] = load("lib/session.ts"));
+const { POST } = load("app/api/get-access/code/route.ts");
+const email = "tester@example.test";
+async function post(token, address = email) {
+  return (
+    await POST(
+      new Request("http://localhost/api/get-access/code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: address, token }),
+      }),
+    )
+  ).status;
+}
+test("code and session lifecycle using simulated provider responses", async () => {
+  Object.assign(process.env, {
+    RUSHDB_API_KEY: "fake",
+    RESEND_API_KEY: "fake",
+    WHIM_AUTH_SECRET: "x".repeat(64),
+  });
+  let code;
+  globalThis.fetch = async (url, opts) => {
+    assert.equal(url, "https://api.resend.com/emails");
+    const body = JSON.parse(opts.body);
+    assert.deepEqual(body.to, [email]);
+    code = body.text.match(/\d{6}/)[0];
+    return Response.json({ id: "test" });
+  };
+  assert.equal(await post(undefined, "bad"), 400);
+  assert.equal(await post(), 200);
+  assert.equal(await post(), 429);
+  const challenge = jar.get("whim_challenge");
+  assert.equal(await post(code, "other@example.test"), 400);
+  assert.equal(await post(code), 200);
+  assert.ok(jar.has("whim_session"));
+  assert.notEqual(
+    jar.get("whim_session"),
+    byLabel("Whim_session")[0].data.digest,
+  );
+  jar.set("whim_challenge", challenge);
+  assert.equal(await post(code), 400);
+  const client = await session.sessionClient();
+  assert.equal((await client.auth.getUser()).data.user.email, email);
+  byLabel("Whim_profiles")[0].data.is_deactivated = true;
+  assert.equal((await client.auth.getUser()).data.user, null);
+  await client.auth.signOut();
+  assert.ok(!jar.has("whim_session"));
+  store.delete(byLabel("Whim_code")[0].id);
+  assert.equal(await post(), 200);
+  assert.equal(await post(code), 403);
+  byLabel("Whim_profiles")[0].data.is_deactivated = false;
+  store.delete(byLabel("Whim_code")[0].id);
+  assert.equal(await post(), 200);
+  for (let i = 0; i < 5; i++)
+    assert.equal(await post(code === "000000" ? "111111" : "000000"), 400);
+  assert.equal(await post(code), 400);
+  store.delete(byLabel("Whim_code")[0].id);
+  assert.equal(await post(), 200);
+  byLabel("Whim_code")[0].data.expires = 0;
+  assert.equal(await post(code), 400);
+  delete process.env.RUSHDB_API_KEY;
+  assert.equal(await post(), 503);
+});
+test("attendance filters, writes and settings use JSON records", async () => {
+  process.env.RUSHDB_API_KEY = "fake";
+  const db = mocks["./rushdb"].database();
+  const logs = () => db.from("attendance_logs");
+  const { data } = await logs()
+    .insert({
+      user_id: "user-a",
+      event_label: "O'Brien",
+      event_time: "2026-01-02T00:00:00Z",
+    })
+    .single();
+  const rows = await logs()
+    .select("event_label")
+    .eq("user_id", "user-a")
+    .gte("event_time", "2026-01-01")
+    .lt("event_time", "2026-02-01")
+    .order("event_time", { ascending: true });
+  assert.deepEqual(rows.data, [{ event_label: "O'Brien" }]);
+  const weekly_off_rules = [{ weekday: 1 }];
+  await db
+    .from("office_settings")
+    .upsert({ user_id: "user-a", weekly_off_rules }, { onConflict: "user_id" });
+  const settings = await db
+    .from("office_settings")
+    .select("weekly_off_rules")
+    .eq("user_id", "user-a")
+    .single();
+  assert.deepEqual(settings.data.weekly_off_rules, weekly_off_rules);
+  await logs().delete().eq("user_id", "user-b").eq("id", data.id);
+  assert.equal(byLabel("Whim_attendance_logs").length, 1);
+  await logs().delete().eq("user_id", "user-a").eq("id", data.id);
+  assert.equal(byLabel("Whim_attendance_logs").length, 0);
+  await assert.rejects(logs().delete().returns(), /Missing filter/);
+});

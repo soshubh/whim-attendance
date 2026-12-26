@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { assertAdminAccess } from "@/lib/admin-access";
-import { TABLES, supabaseRequest } from "@/lib/supabase-rest";
-import { createSupabaseServerClient } from "@/lib/supabase-server";
+import { TABLES, officeRequest } from "@/lib/office-store";
+import { sessionClient } from "@/lib/session";
 
 type Context = {
   params: Promise<{ id: string }>;
@@ -15,13 +15,13 @@ export async function DELETE(_request: NextRequest, context: Context) {
   }
 
   try {
-    const supabase = await createSupabaseServerClient();
+    const db = await sessionClient();
     const {
       data: { user },
-    } = await supabase.auth.getUser();
+    } = await db.auth.getUser();
 
     if (user) {
-      const { error } = await supabase
+      const { error } = await db
         .from("attendance_logs")
         .delete()
         .eq("id", Number(id))
@@ -37,7 +37,7 @@ export async function DELETE(_request: NextRequest, context: Context) {
     const unauthorized = await assertAdminAccess();
     if (unauthorized) return unauthorized;
 
-    await supabaseRequest(`${TABLES.logs}?id=eq.${encodeURIComponent(id)}`, {
+    await officeRequest(`${TABLES.logs}?id=eq.${encodeURIComponent(id)}`, {
       method: "DELETE",
       headers: {
         Prefer: "return=minimal",

@@ -18,7 +18,7 @@ const sections = [
   {
     title: "2. Accounts and access",
     body: [
-      "You are responsible for maintaining accurate account information and for using the product only through authorized sign-in methods. Access may be granted through email authentication, Google sign-in, or other supported login methods made available by WHIM.",
+      "You are responsible for maintaining accurate account information and for using the product only through authorized sign-in methods. Access may be granted through email authentication.",
       "Admins can update roles, manage product updates, and deactivate accounts. Deactivated accounts may lose access immediately.",
     ],
   },

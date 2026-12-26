@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, type ReactNode, useEffect, useMemo, useState } from "react";
-import type { EmailOtpType } from "@supabase/supabase-js";
+import { FormEvent, type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -14,7 +13,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { createSupabaseBrowserClient } from "@/lib/supabase-browser";
+import { submitCode } from "@/lib/email-login";
 import { AuthFormShell } from "./auth-form-shell";
 
 const OTP_LENGTH = 6;
@@ -28,16 +27,11 @@ type LinkItem = {
 type EmailOtpAuthFormProps = {
   title: string;
   description: string;
-  otpType: EmailOtpType;
   shouldCreateUser: boolean;
   redirectPath: string;
   flowLabel: string;
-  googleRedirectPath?: string;
-  googleLabel?: ReactNode;
-  googleCtaMode?: "default" | "split";
   submitCtaMode?: "stacked" | "inline";
   hideEmailSubmitButton?: boolean;
-  splitArrowAction?: "google" | "submit";
   emailLabel?: string;
   emailPlaceholder?: string;
   sendLabel?: ReactNode;
@@ -45,29 +39,6 @@ type EmailOtpAuthFormProps = {
   links: LinkItem[];
   initialMessage?: string;
 };
-
-function GoogleIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0">
-      <path
-        fill="#EA4335"
-        d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.2.8 3.9 1.5l2.7-2.6C16.9 3.3 14.7 2.4 12 2.4a9.6 9.6 0 1 0 0 19.2c5.5 0 9.1-3.8 9.1-9.2 0-.6-.1-1.1-.2-1.5H12Z"
-      />
-      <path
-        fill="#34A853"
-        d="M3.9 7.4 7.1 9.7C7.9 7.7 9.8 6 12 6c1.9 0 3.2.8 3.9 1.5l2.7-2.6C16.9 3.3 14.7 2.4 12 2.4c-3.7 0-6.9 2.1-8.5 5Z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M12 21.6c2.7 0 5-.9 6.7-2.5l-3.1-2.5c-.8.6-1.9 1.1-3.6 1.1-3.9 0-5.3-2.6-5.5-3.9l-3.2 2.4c1.6 3 4.7 5.4 8.7 5.4Z"
-      />
-      <path
-        fill="#4285F4"
-        d="M3.3 16.2 6.5 13.8c-.2-.5-.3-1.1-.3-1.8s.1-1.3.3-1.8L3.3 7.8A9.5 9.5 0 0 0 2.4 12c0 1.5.4 2.9.9 4.2Z"
-      />
-    </svg>
-  );
-}
 
 export function ArrowRightIcon() {
   return <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2.2} className="size-5 shrink-0" />;
@@ -193,16 +164,11 @@ function normalizeOtpInput(value: string) {
 export function EmailOtpAuthForm({
   title,
   description,
-  otpType,
   shouldCreateUser,
   redirectPath,
   flowLabel,
-  googleRedirectPath,
-  googleLabel = "Continue with Google",
-  googleCtaMode = "default",
   submitCtaMode = "stacked",
   hideEmailSubmitButton = false,
-  splitArrowAction = "google",
   emailLabel = "",
   emailPlaceholder = "Enter your email",
   sendLabel = "Send code",
@@ -211,13 +177,11 @@ export function EmailOtpAuthForm({
   initialMessage = "",
 }: EmailOtpAuthFormProps) {
   const router = useRouter();
-  const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const [email, setEmail] = useState("");
   const [token, setToken] = useState("");
   const [codeSentTo, setCodeSentTo] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [verifying, setVerifying] = useState(false);
-  const [oauthing, setOauthing] = useState(false);
   const [success, setSuccess] = useState("");
   const [resendCooldown, setResendCooldown] = useState(0);
   const [fullName, setFullName] = useState("");
@@ -229,7 +193,7 @@ export function EmailOtpAuthForm({
   const hasEmailInput = email.trim().length > 0;
   const hasOtpInput = token.trim().length > 0;
   const hasNameInput = fullName.trim().length > 0;
-  const showInlineEmailSubmit = hasEmailInput && !oauthing && !submitting;
+  const showInlineEmailSubmit = hasEmailInput && !submitting;
 
   useEffect(() => {
     if (resendCooldown <= 0) {
@@ -271,14 +235,10 @@ export function EmailOtpAuthForm({
     setSuccess(`Sending a one-time code to ${normalizedEmail}...`);
     setResendCooldown(OTP_RESEND_COOLDOWN);
 
-    const { error: requestError } = await supabase.auth.signInWithOtp({
-      email: normalizedEmail,
-      options: {
-        shouldCreateUser,
-      },
-    });
+    const { error: requestError } = await submitCode(normalizedEmail);
 
     if (requestError) {
+      setCodeSentTo("");
       showAuthError(getRequestErrorMessage(requestError.message, shouldCreateUser, flowLabel));
       setSuccess("");
       setResendCooldown(0);
@@ -301,11 +261,7 @@ export function EmailOtpAuthForm({
     setVerifying(true);
     setSuccess("");
 
-    const { error: verifyError } = await supabase.auth.verifyOtp({
-      email: codeSentTo,
-      token,
-      type: otpType,
-    });
+    const { error: verifyError } = await submitCode(codeSentTo, token);
 
     if (verifyError) {
       showAuthError(getVerifyErrorMessage(verifyError.message, flowLabel));
@@ -325,7 +281,7 @@ export function EmailOtpAuthForm({
 
     if (!stateResponse.ok) {
       if (stateResponse.status === 403) {
-        await supabase.auth.signOut();
+        await fetch("/logout");
       }
       showAuthError(statePayload.error ?? "We could not continue your access flow.");
       setVerifying(false);
@@ -381,31 +337,6 @@ export function EmailOtpAuthForm({
     router.replace("/setup");
   }
 
-  async function continueWithGoogle() {
-    setOauthing(true);
-    setSuccess("");
-
-    const callbackBase =
-      process.env.NEXT_PUBLIC_APP_URL && process.env.NEXT_PUBLIC_APP_URL.trim()
-        ? process.env.NEXT_PUBLIC_APP_URL
-        : window.location.origin;
-
-    const callbackUrl = new URL("/auth/callback", callbackBase);
-    callbackUrl.searchParams.set("next", googleRedirectPath ?? redirectPath);
-
-    const { error: oauthError } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: callbackUrl.toString(),
-      },
-    });
-
-    if (oauthError) {
-      showAuthError("We could not start Google sign-in right now. Please try again.");
-      setOauthing(false);
-    }
-  }
-
   return (
     <AuthFormShell title={title} description={description}>
       {initialMessage ? <div className="app-success">{initialMessage}</div> : null}
@@ -438,7 +369,7 @@ export function EmailOtpAuthForm({
                     <Button
                       type="submit"
                       variant="primary"
-                      disabled={submitting || oauthing}
+                      disabled={submitting}
                       className={`absolute right-0 top-1/2 size-[var(--foundation-space-60)] rounded-[var(--foundation-radius-full)] border-[3px] border-white px-0 transition-all duration-300 ease-out ${
                         showInlineEmailSubmit
                           ? "-translate-y-1/2 scale-100 opacity-100"
@@ -466,71 +397,13 @@ export function EmailOtpAuthForm({
                   type="submit"
                   variant="primary"
                   width="full"
-                  disabled={submitting || oauthing}
+                  disabled={submitting}
                 >
                   {submitting ? "Sending code..." : sendLabel}
                 </Button>
               ) : null}
             </form>
 
-            {googleRedirectPath ? (
-              <>
-                {googleCtaMode === "default" ? (
-                  <>
-                    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-[var(--foundation-space-12)] text-[length:var(--foundation-type-14)] text-[color:var(--foundation-neutral-700)]">
-                      <span className="h-px bg-[color:var(--foundation-stroke-neutral)]" />
-                      <span>or</span>
-                      <span className="h-px bg-[color:var(--foundation-stroke-neutral)]" />
-                    </div>
-
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      width="full"
-                      onClick={() => void continueWithGoogle()}
-                      className="justify-center gap-[var(--foundation-space-12)]"
-                      disabled={oauthing || submitting}
-                    >
-                      <GoogleIcon />
-                      <span>{oauthing ? "Redirecting to Google..." : googleLabel}</span>
-                    </Button>
-                  </>
-                ) : (
-                  <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-[var(--foundation-space-12)]">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      width="full"
-                      onClick={() => void continueWithGoogle()}
-                      className="justify-start gap-[var(--foundation-space-12)]"
-                      disabled={oauthing || submitting}
-                    >
-                      <GoogleIcon />
-                      <span>{oauthing ? "Redirecting to Google..." : googleLabel}</span>
-                    </Button>
-
-                    <Button
-                      type="button"
-                      variant="primary"
-                      onClick={() =>
-                        splitArrowAction === "submit"
-                          ? void requestCode()
-                          : void continueWithGoogle()
-                      }
-                      className="aspect-square w-[var(--foundation-space-40)] px-0"
-                      disabled={oauthing || submitting}
-                      aria-label={
-                        splitArrowAction === "submit"
-                          ? "Send account code"
-                          : "Continue with Google"
-                      }
-                    >
-                      <ArrowRightIcon />
-                    </Button>
-                  </div>
-                )}
-              </>
-            ) : null}
           </>
         ) : isNameStep ? (
           <form className="grid gap-[var(--foundation-space-20)]" onSubmit={saveName}>

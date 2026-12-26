@@ -1,0 +1,5 @@
+.env*
+android/
+*.apk
+*.idsig
+*.aab

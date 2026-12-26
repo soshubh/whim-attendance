@@ -1,8 +1,7 @@
-import type { User } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 
-import { createSupabaseAdminClient } from "@/lib/supabase-admin";
-import { createSupabaseServerClient } from "@/lib/supabase-server";
+import { database } from "@/lib/rushdb";
+import { sessionClient, type User } from "@/lib/session";
 
 export type ProfileRecord = {
   id: string;
@@ -28,45 +27,21 @@ export type ShortcutTokenRecord = {
 
 const SHORTCUT_TOKEN_ALPHABET =
   "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-const SHORTCUT_TOKEN_LENGTH = 8;
+const SHORTCUT_TOKEN_LENGTH = 24;
 export const DEACTIVATED_ACCOUNT_MESSAGE = "Your account has been disabled from the admin side.";
 
-export async function ensureProfileForUser(user: User) {
-  const admin = createSupabaseAdminClient();
-  const fullName =
-    typeof user.user_metadata.full_name === "string" && user.user_metadata.full_name.trim()
-      ? user.user_metadata.full_name.trim()
-      : null;
-
-  const profilePayload: {
-    id: string;
-    updated_at: string;
-    full_name?: string;
-  } = {
-    id: user.id,
-    updated_at: new Date().toISOString(),
-  };
-
-  if (fullName) {
-    profilePayload.full_name = fullName;
-  }
-
-  await admin.from("profiles").upsert(profilePayload, { onConflict: "id" });
-}
-
 export async function getAuthenticatedContext() {
-  const supabase = await createSupabaseServerClient();
+  const db = await sessionClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await db.auth.getUser();
 
   if (!user) {
-    return { supabase, user: null, profile: null };
+    return { db, user: null, profile: null };
   }
 
-  await ensureProfileForUser(user);
 
-  const { data: profile } = await supabase
+  const { data: profile } = await db
     .from("profiles")
     .select("id, full_name, onboarding_completed, role, is_deactivated")
     .eq("id", user.id)
@@ -77,7 +52,7 @@ export async function getAuthenticatedContext() {
   }
 
   return {
-    supabase,
+    db,
     user,
     profile,
   };
@@ -91,17 +66,17 @@ export async function requireAuthenticatedContext() {
   }
 
   return context as {
-    supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>;
+    db: Awaited<ReturnType<typeof sessionClient>>;
     user: User;
     profile: ProfileRecord | null;
   };
 }
 
 export async function requireAuthenticatedUser() {
-  const supabase = await createSupabaseServerClient();
+  const db = await sessionClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await db.auth.getUser();
 
   if (!user) {
     redirect("/get-access");
@@ -123,7 +98,7 @@ function isShortShortcutToken(token: string) {
 }
 
 export async function ensureShortcutTokenForUser(userId: string) {
-  const admin = createSupabaseAdminClient();
+  const admin = database();
 
   const { data: existingToken, error: existingTokenError } = await admin
     .from("shortcut_tokens")

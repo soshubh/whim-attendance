@@ -37,7 +37,7 @@ function getMonthKey(date: Date) {
 }
 
 export async function AttendanceDashboardPage({ expectedHandle }: { expectedHandle?: string }) {
-  const { supabase, user, profile } = await requireAuthenticatedContext();
+  const { db, user, profile } = await requireAuthenticatedContext();
 
   if (isAdminProfile(profile)) {
     redirect("/admin");
@@ -62,12 +62,12 @@ export async function AttendanceDashboardPage({ expectedHandle }: { expectedHand
 
   const [{ data: shortcutToken }, { data: monthlyLogs }, settings] =
     await Promise.all([
-      supabase
+      db
         .from("shortcut_tokens")
         .select("token, is_active")
         .eq("user_id", user.id)
         .maybeSingle<ShortcutTokenRecord>(),
-      supabase
+      db
         .from("attendance_logs")
         .select("id, event_type, event_time, leave_category, event_label")
         .eq("user_id", user.id)

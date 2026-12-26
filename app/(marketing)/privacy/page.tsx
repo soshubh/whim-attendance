@@ -13,7 +13,6 @@ const sections = [
     title: "1. What we collect",
     body: [
       "We collect the account details you provide during signup, such as your name and email address. When you use the product, we also store workspace settings, shortcut tokens, attendance entries, leave and work-from-home records, and product update activity created by admins.",
-      "If you sign in with Google, we receive the profile details that Google shares with your consent, typically your name, email address, and profile photo metadata.",
     ],
   },
   {
@@ -33,7 +32,7 @@ const sections = [
   {
     title: "4. Sharing and processors",
     body: [
-      "We do not sell your personal data. We use third-party infrastructure providers such as Supabase for authentication and database services, Vercel for hosting, Google for optional sign-in, and Brevo or similar providers for transactional emails.",
+      "We do not sell your personal data. We use third-party infrastructure providers such as RushDB for data storage, Vercel for hosting, and Resend for sign-in emails.",
       "These providers process data only to operate the product and the supporting infrastructure around it.",
     ],
   },

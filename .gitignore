@@ -23,6 +23,12 @@
 # misc
 .DS_Store
 *.pem
+*.apk
+*.idsig
+*.aab
+*.jks
+*.keystore
+/android/.signing/
 
 # debug
 npm-debug.log*

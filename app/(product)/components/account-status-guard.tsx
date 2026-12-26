@@ -1,37 +1,29 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
 
-import { createSupabaseBrowserClient } from "@/lib/supabase-browser";
 
 const DEACTIVATED_REDIRECT =
   "/get-access?message=Your%20account%20has%20been%20disabled%20from%20admin%20side.";
 
 export function AccountStatusGuard() {
-  const supabase = useMemo(() => createSupabaseBrowserClient(), []);
 
   useEffect(() => {
     let cancelled = false;
 
     async function checkAccountStatus() {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
-      if (!session || cancelled) {
-        return;
-      }
-
+      if (location.pathname === "/get-access") return;
       const response = await fetch("/api/get-access/state", {
         method: "GET",
         cache: "no-store",
       });
 
-      if (cancelled || response.status !== 403) {
+      if (cancelled || ![401, 403].includes(response.status)) {
         return;
       }
 
-      await supabase.auth.signOut();
+      if (response.status === 401) { location.replace("/get-access"); return; }
+      await fetch("/logout");
 
       if (!cancelled) {
         window.location.href = DEACTIVATED_REDIRECT;
@@ -57,7 +49,7 @@ export function AccountStatusGuard() {
       window.clearInterval(intervalId);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [supabase]);
+  }, []);
 
   return null;
 }

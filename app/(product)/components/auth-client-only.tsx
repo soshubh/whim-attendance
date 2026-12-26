@@ -1,14 +1,9 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { type ReactNode, useSyncExternalStore } from "react";
 
+const subscribe = () => () => {};
 export function AuthClientOnly({ children }: { children: ReactNode }) {
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
+  const mounted = useSyncExternalStore(subscribe, () => true, () => false);
   return mounted ? <>{children}</> : null;
 }

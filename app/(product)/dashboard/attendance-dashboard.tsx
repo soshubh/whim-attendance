@@ -5,7 +5,6 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 
 import type { AttendanceSettingsPayload } from "@/lib/attendance-settings";
-import { createSupabaseBrowserClient } from "@/lib/supabase-browser";
 import { SettingsForm } from "@/app/(product)/settings/settings-form";
 import { SetupPanelContent } from "@/app/(product)/setup/setup-panel-content";
 import type {
@@ -758,7 +757,6 @@ export function AttendanceDashboard({
   }
 
   useEffect(() => {
-    const supabase = createSupabaseBrowserClient();
 
     function refreshCurrentMonth() {
       startTransition(async () => {
@@ -786,19 +784,9 @@ export function AttendanceDashboard({
       }, 180);
     }
 
-    const channel = supabase
-      .channel(`attendance-dashboard-${userId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "attendance_logs",
-          filter: `user_id=eq.${userId}`,
-        },
-        scheduleRefreshCurrentMonth,
-      )
-      .subscribe();
+    const timer = window.setInterval(() => {
+      if (!document.hidden) scheduleRefreshCurrentMonth();
+    }, 30000);
 
     return () => {
       if (refreshTimeoutRef.current !== null) {
@@ -806,7 +794,7 @@ export function AttendanceDashboard({
         refreshTimeoutRef.current = null;
       }
 
-      void supabase.removeChannel(channel);
+      window.clearInterval(timer);
     };
   }, [monthKey, todayKey, userId]);
 

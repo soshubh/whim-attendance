@@ -1,4 +1,4 @@
-import { createSupabaseAdminClient } from "@/lib/supabase-admin";
+import { database } from "@/lib/rushdb";
 
 type AttendanceLogRow = {
   id: number;
@@ -94,7 +94,7 @@ function normalizeRecurringRules(value: unknown): RecurringLeaveRuleInput[] {
 }
 
 export async function getAttendanceSettingsForUser(userId: string): Promise<AttendanceSettingsPayload> {
-  const admin = createSupabaseAdminClient();
+  const admin = database();
   const start = getRangeStart().toISOString();
   const end = getRangeEnd().toISOString();
 

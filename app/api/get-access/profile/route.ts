@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 
-import { createSupabaseAdminClient } from "@/lib/supabase-admin";
-import { createSupabaseServerClient } from "@/lib/supabase-server";
+import { database } from "@/lib/rushdb";
+import { sessionClient } from "@/lib/session";
 
 export async function POST(request: Request) {
-  const supabase = await createSupabaseServerClient();
+  const db = await sessionClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await db.auth.getUser();
 
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   }
 
   const now = new Date().toISOString();
-  const admin = createSupabaseAdminClient();
+  const admin = database();
 
   const { error } = await admin.from("profiles").upsert(
     {

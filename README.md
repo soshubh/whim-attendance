@@ -1,10 +1,10 @@
 # WHIM Attendance
 
-WHIM Attendance is a Next.js + Supabase attendance workspace for tracking check-ins, check-outs, leave, work-from-home days, and recurring weekly offs. It is built around a user-scoped dashboard, an onboarding/setup flow, and shortcut URLs that can be used from iPhone automations or other lightweight clients.
+WHIM Attendance is a Next.js + RushDB attendance workspace for tracking check-ins, check-outs, leave, work-from-home days, and recurring weekly offs. It is built around a user-scoped dashboard, an onboarding/setup flow, and shortcut URLs that can be used from iPhone automations or other lightweight clients.
 
 ## What The App Does
 
-- Authenticates users with Supabase email OTP and Google sign-in
+- Authenticates users with Resend email codes
 - Creates a per-user dashboard with month-based attendance history
 - Supports manual and automatic attendance events:
   - `IN`
@@ -34,16 +34,16 @@ WHIM Attendance is a Next.js + Supabase attendance workspace for tracking check-
 - `app/(marketing)` contains the public-facing marketing experience
 - `app/(product)` contains authenticated flows and product UI
 - `app/api` contains route handlers for attendance, setup, settings, shortcut logging, and bootstrap/admin support
-- `lib` contains Supabase clients, auth helpers, settings parsing, env loading, and shared server utilities
+- `lib` contains RushDB queries, auth helpers, settings parsing, env loading, and shared server utilities
 
 ## Core Flows
 
 ### Authentication
 
-Users sign in through Supabase auth. The app supports:
+Users sign in through a server-side session stored in RushDB. The app supports:
 
 - email OTP flow
-- Google sign-in
+
 
 On successful auth, the app ensures a `profiles` record exists for the user and uses that profile to track onboarding completion.
 
@@ -126,200 +126,17 @@ Alternate patterns support:
 - `first-third`
 - `second-fourth`
 
-## Environment Variables
+## Local setup
 
-Create `.env.local` with:
+Use npm ci and npm run dev. Set the following in .env.local and restart after configuration changes.
 
-```env
-NEXT_PUBLIC_APP_URL=http://localhost:3000
-NEXT_PUBLIC_SUPABASE_URL=your-supabase-project-url
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
-SUPABASE_SERVICE_ROLE_KEY=your-supabase-service-role-key
-ADMIN_PIN=
-ADMIN_SESSION_SECRET=
-```
+- NEXT_PUBLIC_APP_URL=http://localhost:3000 (use the actual HTTPS origin for deployments)
+- RUSHDB_API_KEY for a dedicated RushDB Cloud project with JSON Records read/write and transaction access
+- RESEND_API_KEY for sending transactional mail
+- RESEND_FROM for a verified sender. onboarding@resend.dev only supports the account owner.
+- WHIM_AUTH_SECRET generated using openssl rand -hex 32
+- WHIM_ADMIN_EMAIL optionally assigns the first administrator at first verified login for that email.
 
-### Notes
+Secrets must stay server-side. Use separate keys for each environment. The database starts empty. Accounts are created after code verification. The code expires in ten minutes, permits five attempts and is bound to the requesting browser. Sessions last fourteen days. Add gateway rate limits before public deployment. Test real mail delivery, concurrent redemption, account isolation and attendance writes in a staging project before release. Schedule removal of expired Whim_session and Whim_code records.
 
-- `NEXT_PUBLIC_APP_URL` is used to generate absolute shortcut URLs
-- `SUPABASE_SERVICE_ROLE_KEY` is required for admin inserts, token generation, onboarding updates, and settings reconstruction
-- `ADMIN_PIN` and `ADMIN_SESSION_SECRET` are optional unless you use the legacy/admin bootstrap flow
-
-## Local Development
-
-Install dependencies:
-
-```bash
-npm install
-```
-
-Run the app:
-
-```bash
-npm run dev
-```
-
-Open:
-
-```txt
-http://localhost:3000
-```
-
-## Scripts
-
-- `npm run dev` starts the development server
-- `npm run build` creates a production build
-- `npm run start` starts the production server
-- `npm run lint` runs ESLint
-
-## Deployment
-
-The app is designed to deploy cleanly on Vercel.
-
-### Vercel environment variables
-
-Set the same variables from `.env.local` in the Vercel project:
-
-- `NEXT_PUBLIC_APP_URL`
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY`
-- `ADMIN_PIN`
-- `ADMIN_SESSION_SECRET`
-
-### Supabase Auth configuration
-
-In Supabase Auth URL configuration, set:
-
-- `Site URL` to your deployed app URL
-- redirect URLs for:
-  - your app root
-  - `/auth/callback`
-
-Example:
-
-```txt
-https://your-domain.com
-https://your-domain.com/auth/callback
-```
-
-## Project File Map
-
-### Product pages
-
-- `app/(product)/dashboard/page.tsx`
-- `app/(product)/dashboard/attendance-dashboard.tsx`
-- `app/(product)/setup/page.tsx`
-- `app/(product)/settings/page.tsx`
-
-### Product UI
-
-- `app/(product)/product.css`
-- `app/foundation.css`
-
-### Shared product logic
-
-- `lib/auth.ts`
-- `lib/attendance-settings.ts`
-- `lib/env.ts`
-- `lib/supabase-admin.ts`
-- `lib/supabase-browser.ts`
-- `lib/supabase-server.ts`
-
-### API routes
-
-- `app/api/attendance/route.ts`
-- `app/api/attendance/[id]/route.ts`
-- `app/api/settings/attendance/route.ts`
-- `app/api/shortcut/log/route.ts`
-- `app/api/setup/complete/route.ts`
-- `app/api/bootstrap/route.ts`
-
-## Design System Notes
-
-The dashboard styling is token-first and driven through:
-
-- `app/foundation.css` for shared color/radius/shadow tokens
-- `app/(product)/product.css` for product-level component styling
-
-Current theme model:
-
-- base tokens = default/light theme
-- `html[data-theme="dark"]` = dark theme override
-
-Dashboard state cards such as present, leave, weekly off, and WFH are intended to read from shared CSS variables rather than ad hoc hardcoded colors.
-
-## API Summary
-
-### `GET /api/attendance?month=YYYY-MM`
-
-Returns the authenticated user's logs for a month.
-
-### `POST /api/attendance`
-
-Legacy/admin-only insert route for manual `IN`/`OUT` events.
-
-### `DELETE /api/attendance/:id`
-
-Deletes a single user-owned attendance row when allowed by the product UI.
-
-### `GET /api/settings/attendance`
-
-Returns normalized attendance settings for the signed-in user.
-
-### `POST /api/settings/attendance`
-
-Persists recurring weekly offs, leave dates, and WFH dates by rewriting the corresponding user-scoped attendance state.
-
-### `GET /api/shortcut/log`
-
-Returns usage guidance for the shortcut URL.
-
-### `POST /api/shortcut/log`
-
-Accepts a tokenized shortcut request and stores an `IN` or `OUT` event for the owning user.
-
-## Recommended Setup For iPhone Shortcut
-
-Use the generated setup URLs as POST requests.
-
-- arrival automation -> arrival URL with `event=IN`
-- leave automation -> leave URL with `event=OUT`
-
-The backend does not require additional JSON payload for the standard setup flow.
-
-## Troubleshooting
-
-### Missing environment variables
-
-If the app throws during startup, check `lib/env.ts`. The project requires:
-
-- `NEXT_PUBLIC_APP_URL`
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY`
-
-### Redirect loops to setup
-
-Check:
-
-- the user has a `profiles` row
-- `profiles.onboarding_completed = true`
-- a `shortcut_tokens` row exists for the user
-
-### Shortcut requests are failing
-
-Check:
-
-- `NEXT_PUBLIC_APP_URL` matches the deployed domain
-- the shortcut URL token belongs to an active row in `shortcut_tokens`
-- the request uses `event=IN` or `event=OUT`
-
-## Status
-
-This codebase is currently optimized around:
-
-- a user-scoped attendance dashboard
-- Supabase-backed auth and storage
-- mobile-aware dashboard panels
-- token-driven visual styling for the dashboard system
+Dashboard views refresh every 30 seconds while visible.

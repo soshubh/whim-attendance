@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { assertAdminAccess } from "@/lib/admin-access";
-import { createSupabaseAdminClient } from "@/lib/supabase-admin";
-import type { PostgrestError } from "@supabase/supabase-js";
+import { database } from "@/lib/rushdb";
+
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -12,10 +12,10 @@ function getErrorMessage(error: unknown) {
   if (!error) return "Unknown error";
 
   if (typeof error === "object" && error !== null) {
-    const postgrest = error as Partial<PostgrestError> & { message?: unknown };
+    const detail = error as { message?: unknown };
 
-    if (typeof postgrest.message === "string" && postgrest.message.trim()) {
-      return postgrest.message;
+    if (typeof detail.message === "string" && detail.message.trim()) {
+      return detail.message;
     }
   }
 
@@ -53,7 +53,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       );
     }
 
-    const admin = createSupabaseAdminClient();
+    const admin = database();
     const { data, error } = await admin
       .from("product_updates")
       .update({
@@ -89,7 +89,7 @@ export async function DELETE(_request: Request, context: RouteContext) {
 
   try {
     const { id } = await context.params;
-    const admin = createSupabaseAdminClient();
+    const admin = database();
     const { error } = await admin.from("product_updates").delete().eq("id", id);
 
     if (error) throw error;

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { assertAdminAccess } from "@/lib/admin-access";
-import { COLUMNS, TABLES, supabaseRequest } from "@/lib/supabase-rest";
+import { COLUMNS, TABLES, officeRequest } from "@/lib/office-store";
 
 type WfhDate = {
   date: string;
@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
     .sort((a, b) => a.date.localeCompare(b.date));
 
   try {
-    const currentWfhRows = await supabaseRequest<Array<Record<string, string | number | null>>>(
+    const currentWfhRows = await officeRequest<Array<Record<string, string | number | null>>>(
       `${TABLES.logs}?event_type=eq.WFH&order=${COLUMNS.eventTime}.desc&limit=5000`,
     );
 
@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
 
     await Promise.all(
       datesToInsert.map((item) =>
-        supabaseRequest(`${TABLES.logs}`, {
+        officeRequest(`${TABLES.logs}`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
 
     await Promise.all(
       datesToDelete.map((item) =>
-        supabaseRequest(`${TABLES.logs}?id=eq.${item.id}`, {
+        officeRequest(`${TABLES.logs}?id=eq.${item.id}`, {
           method: "DELETE",
           headers: {
             Prefer: "return=minimal",

@@ -1,5 +1,5 @@
 import { MarketingPageShell } from "./components/marketing-page-shell";
-import { createSupabaseAdminClient } from "@/lib/supabase-admin";
+import { database } from "@/lib/rushdb";
 
 const setupMetrics = [
   {
@@ -132,7 +132,7 @@ type ProductUpdate = {
 
 async function getProductUpdates(): Promise<ProductUpdate[]> {
   try {
-    const admin = createSupabaseAdminClient();
+    const admin = database();
     const { data, error } = await admin
       .from("product_updates")
       .select("meta, title, copy, published_at")
@@ -264,7 +264,7 @@ export default async function LandingPage() {
         <h2 className="marketing-home-section-title">
           Everything you need.
           <br />
-          <em className="marketing-home-title-chip">Nothing you don't.</em>
+          <em className="marketing-home-title-chip">Nothing you don&apos;t.</em>
         </h2>
         <p className="marketing-home-section-copy">
           No training. No maintenance. No extra app. Just attendance that works

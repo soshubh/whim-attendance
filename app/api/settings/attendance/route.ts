@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { getAttendanceSettingsForUser } from "@/lib/attendance-settings";
-import { createSupabaseAdminClient } from "@/lib/supabase-admin";
-import { createSupabaseServerClient } from "@/lib/supabase-server";
+import { database } from "@/lib/rushdb";
+import { sessionClient } from "@/lib/session";
 
 type AttendanceLogRow = {
   id: number;
@@ -170,10 +170,10 @@ function isRecurringLabel(label: string | null) {
 }
 
 async function getAuthenticatedUserId() {
-  const supabase = await createSupabaseServerClient();
+  const db = await sessionClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await db.auth.getUser();
 
   return user?.id ?? null;
 }
@@ -220,7 +220,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const admin = createSupabaseAdminClient();
+  const admin = database();
   const rangeStart = getRangeStart();
   const rangeEnd = getRangeEnd(rangeStart);
 
@@ -253,7 +253,7 @@ export async function POST(request: Request) {
   if (recurringLeaveRows.length > 0) {
     const { error } = await admin
       .from("attendance_logs")
-      .delete()
+      .delete().eq("user_id", userId)
       .in(
         "id",
         recurringLeaveRows.map((row) => row.id),
@@ -290,7 +290,7 @@ export async function POST(request: Request) {
   if (leaveRowsToDelete.length > 0) {
     const { error } = await admin
       .from("attendance_logs")
-      .delete()
+      .delete().eq("user_id", userId)
       .in(
         "id",
         leaveRowsToDelete.map((row) => row.id),
@@ -304,7 +304,7 @@ export async function POST(request: Request) {
   if (wfhRowsToDelete.length > 0) {
     const { error } = await admin
       .from("attendance_logs")
-      .delete()
+      .delete().eq("user_id", userId)
       .in(
         "id",
         wfhRowsToDelete.map((row) => row.id),
@@ -346,7 +346,7 @@ export async function POST(request: Request) {
           leave_category: item.category,
           event_label: item.label || null,
         })
-        .eq("id", explicitLeaveByDate.get(item.date)!.id),
+        .eq("user_id", userId).eq("id", explicitLeaveByDate.get(item.date)!.id),
     ),
   );
 

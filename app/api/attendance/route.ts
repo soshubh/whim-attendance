@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { assertAdminAccess } from "@/lib/admin-access";
-import { COLUMNS, TABLES, supabaseRequest } from "@/lib/supabase-rest";
-import { createSupabaseServerClient } from "@/lib/supabase-server";
+import { COLUMNS, TABLES, officeRequest } from "@/lib/office-store";
+import { sessionClient } from "@/lib/session";
 
 function getMonthRange(monthKey: string) {
   const [year, month] = monthKey.split("-").map(Number);
@@ -22,10 +22,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Invalid month" }, { status: 400 });
   }
 
-  const supabase = await createSupabaseServerClient();
+  const db = await sessionClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await db.auth.getUser();
 
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
 
   const { start, end } = getMonthRange(monthKey);
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("attendance_logs")
     .select("id, event_type, event_time, leave_category, event_label")
     .eq("user_id", user.id)
@@ -59,10 +59,10 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const supabase = await createSupabaseServerClient();
+    const db = await sessionClient();
     const {
       data: { user },
-    } = await supabase.auth.getUser();
+    } = await db.auth.getUser();
 
     if (user) {
       const insertPayload = {
@@ -78,7 +78,7 @@ export async function POST(request: NextRequest) {
           : null,
       };
 
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("attendance_logs")
         .insert(insertPayload)
         .select("id, event_type, event_time, leave_category, event_label")
@@ -94,7 +94,7 @@ export async function POST(request: NextRequest) {
     const unauthorized = await assertAdminAccess();
     if (unauthorized) return unauthorized;
 
-    const inserted = await supabaseRequest(`${TABLES.logs}`, {
+    const inserted = await officeRequest(`${TABLES.logs}`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

@@ -1,12 +1,14 @@
+import { assertAdminAccess } from "@/lib/admin-access";
 import { NextResponse } from "next/server";
 
-import { COLUMNS, TABLES, supabaseRequest } from "@/lib/supabase-rest";
+import { COLUMNS, TABLES, officeRequest } from "@/lib/office-store";
 
 export async function GET() {
+  const denied = await assertAdminAccess(); if (denied) return denied;
   try {
     const [rows, settings] = await Promise.all([
-      supabaseRequest(`${TABLES.logs}?order=${COLUMNS.eventTime}.desc&limit=1000`),
-      supabaseRequest(`${TABLES.daySettings}?order=weekday.asc`),
+      officeRequest(`${TABLES.logs}?order=${COLUMNS.eventTime}.desc&limit=1000`),
+      officeRequest(`${TABLES.daySettings}?order=weekday.asc`),
     ]);
 
     return NextResponse.json({

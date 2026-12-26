@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { assertAdminAccess } from "@/lib/admin-access";
-import { COLUMNS, TABLES, supabaseRequest } from "@/lib/supabase-rest";
+import { COLUMNS, TABLES, officeRequest } from "@/lib/office-store";
 
 type LeaveDate = {
   date: string;
@@ -54,10 +54,10 @@ export async function POST(request: NextRequest) {
 
   try {
     const [settings, currentLeaves] = await Promise.all([
-      supabaseRequest<Array<{ weekday: number; setting_type: string }>>(
+      officeRequest<Array<{ weekday: number; setting_type: string }>>(
         `${TABLES.daySettings}?setting_type=eq.LEAVE_WEEKDAY&order=weekday.asc`,
       ),
-      supabaseRequest<Array<Record<string, string | number | null>>>(
+      officeRequest<Array<Record<string, string | number | null>>>(
         `${TABLES.logs}?event_type=eq.LEAVE&order=${COLUMNS.eventTime}.desc&limit=5000`,
       ),
     ]);
@@ -88,7 +88,7 @@ export async function POST(request: NextRequest) {
 
     await Promise.all(
       weekdaysToInsert.map((weekday) =>
-        supabaseRequest(`${TABLES.daySettings}`, {
+        officeRequest(`${TABLES.daySettings}`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -104,7 +104,7 @@ export async function POST(request: NextRequest) {
 
     await Promise.all(
       weekdaysToDelete.map((weekday) =>
-        supabaseRequest(
+        officeRequest(
           `${TABLES.daySettings}?setting_type=eq.LEAVE_WEEKDAY&weekday=eq.${weekday}`,
           {
             method: "DELETE",
@@ -131,7 +131,7 @@ export async function POST(request: NextRequest) {
 
     await Promise.all(
       datesToInsert.map((item) =>
-        supabaseRequest(`${TABLES.logs}`, {
+        officeRequest(`${TABLES.logs}`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -150,7 +150,7 @@ export async function POST(request: NextRequest) {
     await Promise.all(
       datesToUpdate.map((item) => {
         const existing = currentLeavesByDate.get(item.date)!;
-        return supabaseRequest(`${TABLES.logs}?id=eq.${existing.id}`, {
+        return officeRequest(`${TABLES.logs}?id=eq.${existing.id}`, {
           method: "PATCH",
           headers: {
             "Content-Type": "application/json",
@@ -166,7 +166,7 @@ export async function POST(request: NextRequest) {
 
     await Promise.all(
       datesToDelete.map((item) =>
-        supabaseRequest(`${TABLES.logs}?id=eq.${item.id}`, {
+        officeRequest(`${TABLES.logs}?id=eq.${item.id}`, {
           method: "DELETE",
           headers: {
             Prefer: "return=minimal",
