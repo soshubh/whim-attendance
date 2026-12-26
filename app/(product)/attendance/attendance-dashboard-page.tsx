@@ -1,3 +1,5 @@
+import { isAndroidClient } from "@/lib/attendance-platform";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { GridBackground } from "@/app/components/grid-background";
@@ -53,6 +55,7 @@ export async function AttendanceDashboardPage({ expectedHandle }: { expectedHand
     redirect(`/attendance/${handle}`);
   }
 
+  const android = isAndroidClient((await headers()).get("user-agent"));
   const now = new Date();
   const { start, end } = getMonthWindowRange(
     now,
@@ -62,7 +65,7 @@ export async function AttendanceDashboardPage({ expectedHandle }: { expectedHand
 
   const [shortcutToken, { data: monthlyLogs }, settings] =
     await Promise.all([
-      getShortcutForUser(user.id),
+      android ? null : getShortcutForUser(user.id),
       db
         .from("attendance_logs")
         .select("id, event_type, event_time, leave_category, event_label")
@@ -75,7 +78,7 @@ export async function AttendanceDashboardPage({ expectedHandle }: { expectedHand
     ]);
 
   if (
-    !isOnboardingComplete({
+    !android && !isOnboardingComplete({
       profile,
       shortcutToken,
     })
@@ -86,8 +89,8 @@ export async function AttendanceDashboardPage({ expectedHandle }: { expectedHand
   const initialMonthKey = getMonthKey(now);
   const initialMonthCache: Record<string, DashboardAttendanceLog[]> = {};
   const shortcutTokenValue = shortcutToken?.token ?? "";
-  const arrivalUrl = `${getEnv().appUrl}/i/${shortcutTokenValue}`;
-  const leaveUrl = `${getEnv().appUrl}/o/${shortcutTokenValue}`;
+  const arrivalUrl = android ? "" : `${getEnv().appUrl}/i/${shortcutTokenValue}`;
+  const leaveUrl = android ? "" : `${getEnv().appUrl}/o/${shortcutTokenValue}`;
 
   for (let offset = -INITIAL_MONTH_WINDOW.before; offset <= INITIAL_MONTH_WINDOW.after; offset += 1) {
     const targetDate = new Date(now.getFullYear(), now.getMonth() + offset, 1);

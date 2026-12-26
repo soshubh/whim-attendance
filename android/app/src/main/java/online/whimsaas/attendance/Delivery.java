@@ -73,7 +73,7 @@ public class Delivery extends JobService {
                 if (status == 429 || status >= 500) return true;
                 if (status != 200 || connection.getContentType() == null || !connection.getContentType().contains("application/json")) {
                     OfficeFence.pause(this);
-                    p.edit().putString("notice","Sync paused ("+status+"). Check your account and reconnect your shortcut.").apply();
+                    p.edit().putString("notice","Sync paused ("+status+"). Sign in again to reconnect your office.").apply();
                     return false;
                 }
                 try (java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(connection.getInputStream(),StandardCharsets.UTF_8))) {

@@ -1,17 +1,16 @@
 # WHIM Attendance for Android
 
-Install WHIM-Attendance.apk on Android 8 or later with Google Play services, Android System WebView and location turned on. Allow installation from your file manager if Android prompts.
+Install WHIM-Attendance-1.5.apk on Android 8 or later with Google Play services, Android System WebView and location turned on. Allow installation from your file manager if Android prompts.
 
-1. Open Automation → Open WHIM setup. Sign in and complete your profile. Copy your personal arrival link from Setup. If redirected to the calendar, reopen Setup from Automation after signing in.
-2. Return to Automation. Paste your own full HTTPS arrival link from attendance.whimsaas.online. Keep this link private. It lets a device log attendance for you.
-3. While at the office, choose Use my current location and allow precise location. Alternatively enter latitude and longitude. Start with a 150 metre radius.
-4. Enable automation. Choose Allow all the time for Location in Android permissions and return to tap Enable automation again. If already inside, Android can record an immediate IN.
-5. Calendar opens the existing hosted WHIM attendance view. Check the next crossing against this calendar. Android can delay notifications by several minutes or miss short visits. Keep Wi-Fi scanning and location enabled. Avoid force stopping the app.
-6. Pause stops new events. Pending events continue to sync when online. Disconnect clears unsent events, the office, the personal link and local web session. Disconnect before changing accounts. Disable any other location automation to avoid double entries.
+1. Install WHIM-Attendance-1.5.apk over the existing app. Sign in to WHIM inside the app and complete your name if prompted. The Office tab connects to the signed-in account automatically.
+2. At the office, tap Use my current location and allow precise location. If prompted, turn on Android location services. Wait up to 30 seconds for a recent fix. Alternatively, choose Pin on map. Type at least three characters, then select a suggested address. Add the city to narrow results, or use Search for shorter queries. If suggestions are unavailable, zoom in manually or tap and drag the map to position the orange pin. Zoom to street level and tap Save office. The circle previews the selected radius. Pause automation before changing the office.
+3. Choose the radius (150 metres by default) and tap Enable automation. Select Allow all the time for Location in Android settings and return to the app. Confirm the status says Active. Starting inside the radius may log IN immediately.
+4. Calendar uses the existing hosted WHIM attendance view. Android may delay transitions by several minutes or miss short visits. Keep location and Wi-Fi scanning enabled and avoid force stopping the app.
+5. Pausing stops new events. Pending events continue to sync. Disconnect clears unsent events, office coordinates, the account link and the local web session. Disconnect before changing accounts. Disable any other location automation to avoid duplicate entries.
 
 ## Data and reliability
 
-The native geofence uses Google Play services. Office coordinates stay on the device. The app posts the token, IN or OUT, detection time and event ID over HTTPS to /api/shortcut/log. The app does not have database credentials. The calendar and automation are separate sessions. Calendar sign-out does not disconnect the linked shortcut. The queue retries temporary failures. If a server saves an event but its response is lost, a retry can duplicate it unless the deployed API deduplicates event IDs.
+The native geofence uses Google Play services. The saved office position stays on the device. The map uses OpenStreetMap tiles over the internet, which reveals the viewed area to the tile provider. Partial address searches go to Android’s geocoder after a short pause. Coverage varies by device and region. The app posts the token, IN or OUT, detection time and event ID over HTTPS to /api/shortcut/log. The app does not have database credentials. The native app uses the signed-in WebView session to obtain a personal token from the WHIM account state endpoint. Older deployments use the authenticated setup page as a fallback. Calendar logout pauses automation when observed by the app. Background events use the saved token independently of session expiry. The queue retries temporary failures. If a server saves an event but its response is lost, a retry can duplicate it unless the deployed API deduplicates event IDs.
 
 ## Build
 

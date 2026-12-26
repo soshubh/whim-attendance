@@ -1,5 +1,8 @@
 "use client";
 
+import { isAndroidClient } from "@/lib/attendance-platform";
+
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, type ReactNode, useEffect, useState } from "react";
@@ -161,6 +164,10 @@ function normalizeOtpInput(value: string) {
   return value.replace(/\D/g, "").slice(0, OTP_LENGTH);
 }
 
+function setupDestination() {
+  return isAndroidClient(navigator.userAgent) ? "/attendance" : "/setup";
+}
+
 export function EmailOtpAuthForm({
   title,
   description,
@@ -297,7 +304,7 @@ export function EmailOtpAuthForm({
 
     router.replace(
       statePayload.next === "setup"
-        ? "/setup"
+        ? setupDestination()
         : statePayload.next === "admin"
           ? "/admin"
           : redirectPath,
@@ -334,7 +341,7 @@ export function EmailOtpAuthForm({
       return;
     }
 
-    router.replace("/setup");
+    router.replace(setupDestination());
   }
 
   return (

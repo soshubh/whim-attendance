@@ -47,20 +47,22 @@ export function DashboardTopPanel({
         </div>
 
         <div className="app-dashboard-identity-actions">
-          <button
-            type="button"
-            className="app-dashboard-settings-trigger"
-            aria-label={isMobileViewport && activePanel === "setup" ? "Close setup panel" : "Open setup panel"}
-            title={isMobileViewport && activePanel === "setup" ? "Close setup panel" : "Open setup panel"}
-            aria-pressed={activePanel === "setup"}
-            onClick={onToggleSetup}
-          >
-            {isMobileViewport && activePanel === "setup" ? (
-              <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} className="size-5" />
-            ) : (
-              setupIcon
-            )}
-          </button>
+          {setupIcon ? (
+            <button
+              type="button"
+              className="app-dashboard-settings-trigger"
+              aria-label={isMobileViewport && activePanel === "setup" ? "Close setup panel" : "Open setup panel"}
+              title={isMobileViewport && activePanel === "setup" ? "Close setup panel" : "Open setup panel"}
+              aria-pressed={activePanel === "setup"}
+              onClick={onToggleSetup}
+            >
+              {isMobileViewport && activePanel === "setup" ? (
+                <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} className="size-5" />
+              ) : (
+                setupIcon
+              )}
+            </button>
+          ) : null}
           <button
             type="button"
             className="app-dashboard-settings-trigger"

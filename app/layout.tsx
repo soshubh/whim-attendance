@@ -3,10 +3,12 @@ import type { Metadata } from "next";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/components/ui/theme-provider";
 
+import release from "../release.json";
+
 import "./foundation.css";
 
 export const metadata: Metadata = {
-  title: "WHIM - Attendance",
+  title: `WHIM Attendance v${release.version}`,
   description:
     "Self-serve attendance software with private workspaces, fixed iPhone Shortcut URLs, and a secure dashboard.",
   icons: {

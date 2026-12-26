@@ -5,10 +5,11 @@ import {
   isOnboardingComplete,
   type ProfileRecord,
   getShortcutForUser,
+  ensureShortcutTokenForUser,
 } from "@/lib/auth";
 import { sessionClient } from "@/lib/session";
 
-export async function GET() {
+export async function GET(request: Request) {
   const db = await sessionClient();
   const {
     data: { user },
@@ -41,6 +42,17 @@ export async function GET() {
 
   if (!profile?.full_name?.trim()) {
     return NextResponse.json({ next: "name" });
+  }
+
+  if (request.headers.get("X-WHIM-Client") === "android") {
+    const shortcut = shortcutToken ?? await ensureShortcutTokenForUser(user.id);
+    return NextResponse.json(
+      {
+        next: profile.onboarding_completed ? "dashboard" : "setup",
+        automationToken: shortcut.is_active ? shortcut.token : null,
+      },
+      { headers: { "Cache-Control": "private, no-store", Vary: "Cookie, X-WHIM-Client" } },
+    );
   }
 
   return NextResponse.json({

@@ -1170,7 +1170,7 @@ export function AttendanceDashboard({
         }
         onToggleSetup={() => togglePanel("setup")}
         onToggleSettings={() => togglePanel("settings")}
-        setupIcon={<SetupLinkIcon />}
+        setupIcon={arrivalUrl ? <SetupLinkIcon /> : null}
       />
 
       <section className={`app-attendance-board${sidePanel ? " has-right-panel" : ""}`}>
