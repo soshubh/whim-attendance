@@ -15,6 +15,7 @@ type DashboardLeftPanelProps = {
   wfhEntries: DashboardListEntry[];
   onPreviousMonth: () => void;
   onNextMonth: () => void;
+  onToday: () => void;
   onAddLeave: () => void;
   onAddWfh: () => void;
 };
@@ -29,6 +30,7 @@ export function DashboardLeftPanel({
   wfhEntries,
   onPreviousMonth,
   onNextMonth,
+  onToday,
   onAddLeave,
   onAddWfh,
 }: DashboardLeftPanelProps) {
@@ -120,6 +122,10 @@ export function DashboardLeftPanel({
       <div className="app-attendance-sidebar-stack">
         <div className="app-attendance-sidebar-fixed">
           <div className="app-attendance-month-nav">
+            <button type="button" className="app-attendance-today-button" onClick={onToday}>
+              Today
+            </button>
+            <div className="app-attendance-nav-arrows">
             <button
               type="button"
               className="app-attendance-nav-button"
@@ -128,7 +134,6 @@ export function DashboardLeftPanel({
             >
               &#8249;
             </button>
-            <span className="app-attendance-month-label">{monthLabel}</span>
             <button
               type="button"
               className="app-attendance-nav-button"
@@ -137,6 +142,8 @@ export function DashboardLeftPanel({
             >
               &#8250;
             </button>
+            </div>
+            <span className="app-attendance-month-label">{monthLabel}</span>
           </div>
 
           {controls}

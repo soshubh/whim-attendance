@@ -1395,7 +1395,7 @@ select {
   }
 
   .app-attendance-sidebar-fixed .app-attendance-month-nav {
-    padding-inline: var(--foundation-space-20);
+    padding-inline: var(--foundation-space-12);
     border-bottom: 1px solid var(--foundation-stroke-neutral);
   }
 
@@ -1533,13 +1533,11 @@ select {
 }
 
 .app-attendance-month-nav {
-  display: grid;
-  grid-template-columns: var(--foundation-space-32) minmax(0, 1fr) var(
-      --foundation-space-32
-    );
+  display: flex;
+  flex-wrap: nowrap;
   align-items: center;
-  justify-content: stretch;
-  gap: var(--foundation-space-8);
+  justify-content: flex-start;
+  gap: var(--foundation-space-4);
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -1547,8 +1545,27 @@ select {
   width: 100%;
 }
 
+.app-attendance-today-button {
+  flex: none;
+  min-height: var(--foundation-space-32);
+  padding-inline: var(--foundation-space-8);
+  border: 1px solid var(--foundation-stroke-neutral);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--foundation-color-text);
+  font: inherit;
+  font-size: var(--foundation-type-14);
+  cursor: pointer;
+}
+
+.app-attendance-nav-arrows {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
 .app-attendance-nav-button {
-  width: 100%;
+  width: var(--foundation-space-20);
   height: var(--foundation-space-32);
   border: 0;
   border-radius: 999px;
@@ -1563,18 +1580,18 @@ select {
   justify-content: center;
 }
 
-.app-attendance-month-nav .app-attendance-nav-button:first-child {
-  justify-content: flex-start;
-}
-
-.app-attendance-month-nav .app-attendance-nav-button:last-child {
-  justify-content: flex-end;
+.app-attendance-today-button:hover,
+.app-attendance-nav-button:hover {
+  background: var(--foundation-stroke-neutral);
 }
 
 .app-attendance-month-label {
   min-width: 0;
-  text-align: center;
-  font-size: var(--foundation-type-16);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: start;
+  font-size: var(--foundation-type-14);
   font-weight: var(--foundation-weight-medium);
   color: var(--foundation-color-text);
 }
@@ -2450,7 +2467,7 @@ select {
   }
 
   .app-shell.app-dashboard-shell {
-    padding: 14px 14px calc(140px + env(safe-area-inset-bottom, 0px));
+    padding: var(--foundation-space-24) 0 calc(140px + env(safe-area-inset-bottom, 0px));
   }
 
   .app-dashboard-shell {

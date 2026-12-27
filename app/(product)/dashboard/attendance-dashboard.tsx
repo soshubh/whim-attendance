@@ -979,6 +979,11 @@ export function AttendanceDashboard({
           wfhEntries={wfhEntries}
           onPreviousMonth={() => movePeriod(-1)}
           onNextMonth={() => movePeriod(1)}
+          onToday={() => {
+            setAnchor(todayKey);
+            setActivePanel(null);
+            openMonth(todayKey.slice(0, 7));
+          }}
           onAddLeave={() => openQuickAction("leave")}
           onAddWfh={() => openQuickAction("wfh")}
         />
