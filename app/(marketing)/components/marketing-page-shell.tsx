@@ -1,3 +1,4 @@
+import { GridBackground } from "@/app/components/grid-background";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
@@ -15,10 +16,15 @@ export function MarketingPageShell({
   className,
 }: MarketingPageShellProps) {
   return (
-    <main className={cn("marketing-page", className)}>
-      <Navigation />
-      {children}
-      <MarketingFooter />
-    </main>
+    <div className="marketing-surface">
+      <GridBackground />
+      <div className="marketing-shell">
+        <main className={cn("marketing-page", className)}>
+          <Navigation />
+          {children}
+          <MarketingFooter />
+        </main>
+      </div>
+    </div>
   );
 }

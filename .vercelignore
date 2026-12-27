@@ -3,3 +3,5 @@ android/
 *.apk
 *.idsig
 *.aab
+
+!public/WHIM-Attendance-1.5.apk

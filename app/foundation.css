@@ -143,6 +143,13 @@ body {
   color: var(--foundation-color-text);
 }
 
+/* Match the always-light landing page during elastic scrolling. */
+html:has([data-whim-landing]),
+body:has([data-whim-landing]) {
+  background-color: var(--foundation-neutral-0);
+  color-scheme: light;
+}
+
 .app-grid-background {
   position: fixed;
   inset: 0;

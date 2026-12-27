@@ -1,131 +1,16 @@
-import { MarketingPageShell } from "./components/marketing-page-shell";
+import Image from "next/image";
+import Link from "next/link";
+import { LandingAnchor } from "./components/landing-anchor";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { database } from "@/lib/rushdb";
-
-const setupMetrics = [
-  {
-    value: "~2 min",
-    label: "From signup to first check-in",
-  },
-  {
-    value: "0 apps",
-    label: "No extra download required",
-  },
-  {
-    value: "1 URL",
-    label: "That does everything",
-  },
-];
-
-const onboardingSteps = [
-  {
-    index: "01",
-    title: "Create account",
-    copy: "Email and password. That's it. No forms, no setup calls.",
-    meta: "~30 sec",
-  },
-  {
-    index: "02",
-    title: "Get your URL",
-    copy: "One URL for IN. One for OUT. Both ready instantly.",
-    meta: "Instant",
-  },
-  {
-    index: "03",
-    title: "Paste into Shortcuts",
-    copy: "Open iPhone Shortcuts. Paste. Takes 60 seconds.",
-    meta: "~60 sec",
-  },
-  {
-    index: "04",
-    title: "Done",
-    copy: "Walk in. Walk out. Dashboard updated.",
-    meta: "Forever",
-  },
-];
-
-const audiences = [
-  {
-    title: "Workplaces with no proper system",
-    copy: "No login machine. No HR software. Paste a URL and your office has attendance from today.",
-    icon: (
-      <svg
-        viewBox="0 0 14 14"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <rect x="2" y="3" width="10" height="9" rx="2" />
-        <path d="M4 1.5v3M10 1.5v3M2 6h10" />
-      </svg>
-    ),
-  },
-  {
-    title: "Teams where tracking is too hectic",
-    copy: "Stop chasing people for updates. Your phone marks you present the moment you arrive.",
-    icon: (
-      <svg
-        viewBox="0 0 14 14"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <circle cx="7" cy="4" r="2.5" />
-        <path d="M2.5 12c.8-2.3 2.3-3.5 4.5-3.5S10.7 9.7 11.5 12" />
-      </svg>
-    ),
-  },
-  {
-    title: "People planning their month",
-    copy: "See your leave, your WFH days, your full attendance, all in one place before the month ends.",
-    icon: (
-      <svg
-        viewBox="0 0 14 14"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <circle cx="7" cy="7" r="5" />
-        <path d="M7 4v3l2 2" />
-      </svg>
-    ),
-  },
-  {
-    title: "Anyone who wants to know their pattern",
-    copy: "How many days did you actually come in? Your dashboard already knows.",
-    icon: (
-      <svg
-        viewBox="0 0 14 14"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M2 10l3-3 2 2 5-6" />
-      </svg>
-    ),
-  },
-];
-
-const essentials = [
-  "No extra app on your phone",
-  "Works from day one, no training needed",
-  "Private dashboard per person",
-  "Plan leave and WFH in advance",
-  "Real-time, updates the second you arrive",
-  "Nothing to maintain, nothing to break",
-];
+import release from "@/release.json";
+import { Brand } from "./components/navigation";
+import styles from "./home.module.css";
 
 type ProductUpdate = {
   meta: string;
   date: string;
-  time: string;
   title: string;
   copy: string;
 };
@@ -152,9 +37,7 @@ async function getProductUpdates(): Promise<ProductUpdate[]> {
         date: new Intl.DateTimeFormat("en-IN", {
           dateStyle: "medium",
         }).format(publishedDate),
-        time: new Intl.DateTimeFormat("en-IN", {
-          timeStyle: "short",
-        }).format(publishedDate),
+
         title: update.title,
         copy: update.copy,
       };
@@ -164,158 +47,354 @@ async function getProductUpdates(): Promise<ProductUpdate[]> {
   }
 }
 
-function CheckIcon() {
+// Platform marks from Simple Icons v16.42.0.
+const platforms = [
+  {
+    id: "android",
+    name: "Android",
+    icon: "android",
+    steps: [
+      "Install WHIM on Android 8 or later with Google Play services. Sign in with your email.",
+      "Find your office on the map, adjust the pin and set your radius.",
+      "Allow precise location all the time and enable automation. WHIM records arrivals and departures in the background.",
+    ],
+    action: `Download APK · v${release.version}`,
+    href: `/WHIM-Attendance-${release.version}.apk`,
+  },
+  {
+    id: "iphone",
+    name: "iPhone",
+    icon: "apple",
+    steps: [
+      "Sign in on the web and open Setup to get your private arrival and departure links.",
+      "In Apple Shortcuts, create an Arrive automation for your office. Use Get Contents of URL with your arrival link and set the method to POST.",
+      "Repeat with Leave and your departure link. Set both automations to run immediately.",
+    ],
+    action: "Set up iPhone",
+    href: "/setup",
+  },
+];
+
+function Preview() {
   return (
-    <svg
-      width="10"
-      height="10"
-      viewBox="0 0 10 10"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+    <figure
+      className={styles.preview}
+      aria-label="Example attendance calendar, office arrival and weekly hours"
     >
-      <path d="M1.5 5.5l2.5 2.5 4.5-5" />
-    </svg>
+      <div className={styles.month}>
+        <div>
+          <small>Attendance</small>
+          <strong>June 2026</strong>
+          <div className={styles.days}>
+            {Array.from("MTWTFSS", (day, i) => (
+              <small key={i}>{day}</small>
+            ))}
+            {Array.from({ length: 30 }, (_, i) => (
+              <span key={i}>{i + 1}</span>
+            ))}
+          </div>
+        </div>
+        <div className={styles.feature}>
+          <h3>Track days away from the office</h3>
+          <p>
+            Add leave or work-from-home days to the same calendar as your office
+            visits.
+          </p>
+        </div>
+      </div>
+      <div className={styles.office}>
+        <div>
+          <small>Office · 9:02 AM</small>
+          <strong>Checked in</strong>
+          <svg
+            viewBox="0 0 320 160"
+            preserveAspectRatio="xMidYMid slice"
+            aria-hidden="true"
+          >
+            <rect width="320" height="160" fill="var(--land)" />
+            <path
+              fill="var(--park)"
+              d="M0 16L77 0l14 57-91 27zM240 106l80-21v75h-68z"
+            />
+            <path
+              d="M265 -10Q236 49 336 68"
+              stroke="var(--water)"
+              strokeWidth="24"
+              fill="none"
+            />
+            <g stroke="white" strokeWidth="7" transform="rotate(-14 160 80)">
+              <path d="M-20 16H345M-20 63H345M-20 111H345M-20 149H345M40 -50V215M99 -50V215M186 -50V215M238 -50V215M300 -50V215" />
+              <path d="M-20 160L340 -5" strokeWidth="13" />
+            </g>
+            <g
+              stroke="white"
+              strokeWidth="2"
+              fill="none"
+              transform="rotate(-14 160 80)"
+            >
+              <path d="M-20 38H345M-20 89H345M-20 131H345M70 -50V215M127 -50V215M214 -50V215M269 -50V215" />
+              <path d="M-5 75Q65 82 95 129T193 167M195 -12L220 18L284 101L332 136" />
+            </g>
+            <circle
+              cx="160"
+              cy="86"
+              r="58"
+              fill="currentColor"
+              fillOpacity=".13"
+              stroke="currentColor"
+              strokeOpacity=".55"
+            />
+            <g transform="translate(48 25) scale(.7)">
+              <path
+                fill="currentColor"
+                d="M160 91Q137 68 137 55a23 23 0 1 1 46 0Q183 68 160 91"
+              />
+              <circle cx="160" cy="55" r="9" fill="white" />
+            </g>
+          </svg>
+        </div>
+        <div className={styles.feature}>
+          <h3>Record visits automatically</h3>
+          <p>
+            Once you set up location automation, your phone can log arrivals and
+            departures without a daily check-in.
+          </p>
+        </div>
+      </div>
+      <div className={styles.week}>
+        <div>
+          <small>Hours this week</small>
+          <strong>39h 30m</strong>
+          <div className={styles.bars}>
+            {[8, 7, 9, 8, 7.5, 0, 0].map((hours, i) => (
+              <span key={i}>
+                <small>{hours || "–"}</small>
+                <i style={{ height: hours * 8 + "%" }} />
+                {"MTWTFSS"[i]}
+              </span>
+            ))}
+          </div>
+        </div>
+        <div className={styles.feature}>
+          <h3>Review your hours</h3>
+          <p>
+            Select a date to see when you checked in and out, and compare your
+            time at work across days.
+          </p>
+        </div>
+      </div>
+    </figure>
   );
 }
 
 export default async function LandingPage() {
   const updates = await getProductUpdates();
-
   return (
-    <MarketingPageShell className="marketing-home-page">
-      <section className="marketing-home-hero">
-        <h1 className="marketing-home-title">
-          Turn iPhone automations
-          <br />
-          into a <em>live dashboard.</em>
-        </h1>
-
-        <p className="marketing-home-copy">
-          Fixed shortcut URLs. Private dashboards. No backend keys in the
-          client, no manual setup.
-        </p>
-
-        <div className="marketing-home-metric-row">
-          {setupMetrics.map((metric) => (
-            <article key={metric.label} className="marketing-home-metric-card">
-              <strong>{metric.value}</strong>
-              <span>{metric.label}</span>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className="marketing-home-section">
-        <h2 className="marketing-home-section-title">
-          Two minutes.
-          <br />
-          Then{" "}
-          <em className="marketing-home-title-chip">
-            never think about it
-          </em>{" "}
-          again.
-        </h2>
-        <p className="marketing-home-section-copy">
-          Email and password to get started. One URL to paste. Your iPhone does
-          the rest every single day.
-        </p>
-        <div className="marketing-home-step-grid">
-          {onboardingSteps.map((step) => (
-            <article key={step.index} className="marketing-home-step-card">
-              <span className="marketing-home-step-index">{step.index}</span>
-              <h3>{step.title}</h3>
-              <p>{step.copy}</p>
-              <span className="marketing-home-step-meta">{step.meta}</span>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className="marketing-home-section" id="benefits">
-        <h2 className="marketing-home-section-title">
-          Built for people
-          <br />
-          who just want it{" "}
-          <em className="marketing-home-title-chip">to work.</em>
-        </h2>
-        <p className="marketing-home-section-copy">
-          No IT setup. No training. Works for a team of one or a full office.
-        </p>
-        <div className="marketing-home-audience-grid">
-          {audiences.map((audience) => (
-            <article
-              key={audience.title}
-              className="marketing-home-audience-card"
+    <div id="top" data-whim-landing="" tabIndex={-1} className={styles.top}>
+      <div className={styles.home}>
+        <header>
+          <Brand onLandingPage />
+          <nav aria-label="Main">
+            <LandingAnchor className={styles.productLink} href="#product">
+              Product
+            </LandingAnchor>
+            <LandingAnchor href="#how-it-works">How it works</LandingAnchor>
+            <LandingAnchor href="#setup">Setup</LandingAnchor>
+            {updates.length > 0 && (
+              <LandingAnchor className={styles.updatesLink} href="#updates">
+                Updates
+              </LandingAnchor>
+            )}
+            <Link className={styles.button} href="/get-access">
+              Sign in
+            </Link>
+          </nav>
+        </header>
+        <main>
+          <section className={styles.hero}>
+            <h1>
+              <span>
+                Your{" "}
+                <Image
+                  className={styles.pin}
+                  src="/brand/hero/pin.webp?matte"
+                  alt=""
+                  width={80}
+                  height={80}
+                  unoptimized
+                  loading="eager"
+                />{" "}
+                office visits
+              </span>{" "}
+              <span>
+                and{" "}
+                <Image
+                  className={styles.clock}
+                  src="/brand/hero/clock.webp?matte"
+                  alt=""
+                  width={80}
+                  height={80}
+                  unoptimized
+                  loading="eager"
+                />{" "}
+                work hours
+              </span>{" "}
+              <span>
+                in one{" "}
+                <Image
+                  className={styles.calendar}
+                  src="/brand/hero/calendar.webp?matte"
+                  alt=""
+                  width={80}
+                  height={80}
+                  unoptimized
+                  loading="eager"
+                />{" "}
+                calendar.
+              </span>
+            </h1>
+            <div className={styles.intro}>
+              <p>
+                Set up your phone once. WHIM automatically records when you
+                arrive at work and when you leave, without daily manual
+                check-ins.
+              </p>
+              <div className={styles.actions}>
+                {platforms.map(({ id, icon, name }) => (
+                  <LandingAnchor
+                    key={id}
+                    className={styles.button}
+                    href={`#${id}`}
+                  >
+                    <Image
+                      className={styles.platformMark}
+                      src={`/brand/platforms/${icon}.svg`}
+                      alt=""
+                      width={22}
+                      height={22}
+                      unoptimized
+                    />
+                    For {name}
+                  </LandingAnchor>
+                ))}
+              </div>
+            </div>
+          </section>
+          <section
+            id="product"
+            className={`${styles.section} ${styles.product}`}
+            tabIndex={-1}
+            aria-labelledby="product-title"
+          >
+            <h2 id="product-title">What WHIM can do</h2>
+            <Preview />
+          </section>
+          <section
+            id="how-it-works"
+            tabIndex={-1}
+            className={styles.section}
+            aria-labelledby="flow-title"
+          >
+            <h2 id="flow-title">How it works</h2>
+            <ol className={styles.flow}>
+              <li>
+                <h3>Choose your office</h3>
+                <p>
+                  On Android, pin your office and set a radius in WHIM. On
+                  iPhone, choose your office in Apple Shortcuts.
+                </p>
+              </li>
+              <li>
+                <h3>Arrive and leave</h3>
+                <p>
+                  With automation enabled, your phone sends a check-in when it
+                  detects you entering the office area and a check-out when it
+                  detects you leaving.
+                </p>
+              </li>
+              <li>
+                <h3>Review your records</h3>
+                <p>
+                  Select a date in your calendar to review check-in and
+                  check-out times. You can also mark a day as leave or work from
+                  home.
+                </p>
+              </li>
+            </ol>
+          </section>
+          <section
+            id="setup"
+            tabIndex={-1}
+            aria-labelledby="setup-title"
+            className={styles.section}
+          >
+            <h2 id="setup-title">Set it up on your phone.</h2>
+            <div className={styles.paths}>
+              {platforms.map(({ id, icon, name, steps, action, href }) => (
+                <article
+                  key={id}
+                  id={id}
+                  tabIndex={-1}
+                  aria-labelledby={`${id}-title`}
+                >
+                  <h3 id={`${id}-title`}>
+                    <Image
+                      className={styles.platformMark}
+                      src={`/brand/platforms/${icon}.svg`}
+                      alt=""
+                      width={32}
+                      height={32}
+                      unoptimized
+                    />
+                    {name}
+                  </h3>
+                  <ol>
+                    {steps.map((step) => (
+                      <li key={step}>{step}</li>
+                    ))}
+                  </ol>
+                  <a
+                    className={styles.button}
+                    href={href}
+                    download={id === "android" || undefined}
+                  >
+                    {action}
+                    <HugeiconsIcon icon={ArrowRight01Icon} size={18} />
+                  </a>
+                </article>
+              ))}
+            </div>
+          </section>
+          {updates.length > 0 && (
+            <section
+              id="updates"
+              tabIndex={-1}
+              aria-labelledby="updates-title"
+              className={styles.section}
             >
-              <div className="marketing-home-audience-icon">
-                {audience.icon}
-              </div>
-              <h3>{audience.title}</h3>
-              <p>{audience.copy}</p>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className="marketing-home-section" id="highlights">
-        <h2 className="marketing-home-section-title">
-          Everything you need.
-          <br />
-          <em className="marketing-home-title-chip">Nothing you don&apos;t.</em>
-        </h2>
-        <p className="marketing-home-section-copy">
-          No training. No maintenance. No extra app. Just attendance that works
-          every day.
-        </p>
-        <div className="marketing-home-essential-grid">
-          {essentials.map((item) => (
-            <div key={item} className="marketing-home-essential-card">
-              <div className="marketing-home-highlight-check">
-                <CheckIcon />
-              </div>
-              <span>{item}</span>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="marketing-home-section" id="updates">
-        <h2 className="marketing-home-section-title">
-          Product updates.
-          <br />
-          <em className="marketing-home-title-chip">Shipped in public.</em>
-        </h2>
-        <p className="marketing-home-section-copy">
-          Recent changes across the marketing surface and the product flow.
-        </p>
-        {updates.length ? (
-          <div className="marketing-home-update-grid">
-            {updates.map((update) => (
-              <article key={update.title} className="marketing-home-update-card">
-                <div className="marketing-home-update-top">
-                  <span className="marketing-home-update-tag">{update.meta}</span>
-                  <time className="marketing-home-update-time" dateTime={update.date}>
-                    {update.date} · {update.time}
-                  </time>
-                </div>
-                <h3>{update.title}</h3>
-                <p>{update.copy}</p>
-              </article>
-            ))}
-          </div>
-        ) : (
-          <article className="marketing-home-update-card">
-            <div className="marketing-home-update-top">
-              <span className="marketing-home-update-tag">No updates yet</span>
-            </div>
-            <h3>The changelog is empty for this project.</h3>
-            <p>Publish your first product update from the admin portal and it will appear here.</p>
-          </article>
-        )}
-      </section>
-    </MarketingPageShell>
+              <h2 id="updates-title">What’s new</h2>
+              {updates.map((update) => (
+                <article
+                  className={styles.update}
+                  key={update.title + update.date}
+                >
+                  <time>{update.date}</time>
+                  <div>
+                    <h3>{update.title}</h3>
+                    <p>{update.copy}</p>
+                  </div>
+                </article>
+              ))}
+            </section>
+          )}
+        </main>
+        <footer>
+          <span>© {new Date().getFullYear()} WHIM</span>
+          <Link href="/privacy">Privacy</Link>
+          <Link href="/terms">Terms</Link>
+          <a href="https://www.instagram.com/shubhforux/">@shubhforux</a>
+        </footer>
+      </div>
+    </div>
   );
 }
