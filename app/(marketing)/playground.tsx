@@ -13,6 +13,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { preferredSetupPlatform } from "@/lib/attendance-platform";
 import { platforms } from "../platforms";
+import { colors, defaults, limits, design as bundledDesign, parseAppearance, validDesign } from "@/lib/design";
 import { Picker, contrast } from "./color";
 import {
   Fragment,
@@ -188,16 +189,6 @@ function Timeline() {
   );
 }
 
-const colors = {
-  Blue: ["#103cff", "#fff"],
-  Black: ["#060606", "#fff"],
-  White: ["#fafafa", "#17181a"],
-  Red: ["#d62135", "#fff"],
-  Orange: ["#ffa829", "#221b12"],
-  Jade: ["#33d875", "#062617"],
-  Cyan: ["#3cd9e5", "#052b34"],
-  Violet: ["#9232ce", "#fff"],
-} as const;
 type Color = keyof typeof colors;
 const palette = Object.keys(colors) as Color[];
 
@@ -217,22 +208,6 @@ function Sliders() {
   );
 }
 
-const defaults = {
-  noise: 10,
-  speed: 0,
-  lines: 0,
-  motion: 100,
-  borders: 20,
-  frost: 0,
-};
-const limits = {
-  noise: 60,
-  speed: 24,
-  lines: 60,
-  motion: 200,
-  borders: 100,
-  frost: 1,
-};
 const labels = {
   noise: "Noise",
   speed: "Noise speed",
@@ -252,6 +227,39 @@ export function Playground({
   setupDrawer?: React.ReactNode;
   workspace?: boolean | "attendance";
 }) {
+  const [design, setDesign] = useState(bundledDesign);
+  const { colors } = design;
+  useEffect(() => {
+    if (workspace !== "attendance") return;
+    const controller = new AbortController();
+    let etag = "";
+    let busy = false;
+    async function refresh() {
+      if (document.hidden || busy) return;
+      busy = true;
+      try {
+        const response = await fetch("/api/design", {
+          credentials: "omit", cache: "no-store", signal: controller.signal,
+          headers: etag ? { "If-None-Match": etag } : {},
+        });
+        if (!response.ok) return;
+        const next: unknown = await response.json();
+        if (validDesign(next)) {
+          etag = response.headers.get("etag") ?? "";
+          setDesign(next);
+        }
+      } catch { /* Keep the last working design while offline. */ }
+      finally { busy = false; }
+    }
+    void refresh();
+    const timer = window.setInterval(refresh, 15000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [workspace]);
   const { accent, font, save, canvas } = useAppearance();
   const { setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
@@ -367,11 +375,57 @@ export function Playground({
     setShared("");
     setError(!save(accent, font, hex));
   }
-  function persist() {
+  const revision = useRef<number | null>(null);
+  const account = useRef("");
+  useEffect(() => {
+    if (workspace !== "attendance") return;
+    let active = true;
+    async function load() {
+      if (dialog.current?.open && revision.current !== null) return;
+      try {
+        const response = await fetch("/api/appearance", { cache: "no-store" });
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (!active || (account.current === data.userId && data.updatedAt <= (revision.current ?? -1))) return;
+        if (dialog.current?.open && data.updatedAt > 0) {
+          notify("Reopen appearance after reloading to sync your saved theme.");
+          return;
+        }
+        account.current = data.userId;
+        revision.current = data.updatedAt;
+        if (location.hash.includes("preview=")) return;
+        const theme = parseAppearance(data.appearance);
+        if (!theme) return;
+        save(theme.accent, theme.font, theme.canvas);
+        adjust(theme.fx);
+        localStorage.setItem(effectsKey, JSON.stringify(theme.fx));
+        setTheme(contrast(colors[theme.canvas as Color]?.[0] ?? theme.canvas) === "#fff" ? "dark" : "light");
+      } catch { if (active) notify("Could not load account appearance"); }
+    }
+    void load();
+    window.addEventListener("focus", load);
+    return () => { active = false; window.removeEventListener("focus", load); };
+    // Subscribe once per workspace. save writes directly to browser storage.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspace]);
+
+  async function persist() {
     try {
       localStorage.setItem(effectsKey, JSON.stringify(fx));
       if (shared) custom(shared);
-      notify("Saved in this browser");
+      if (workspace === "attendance") {
+        try {
+          const response = await fetch("/api/appearance", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ userId: account.current, updatedAt: revision.current,
+              appearance: { accent, font, canvas: shared || canvas || defaultCanvas, fx } }),
+          });
+          if (response.status === 409) return notify("Appearance changed elsewhere. Reload before saving.");
+          if (!response.ok) throw new Error();
+          revision.current = (await response.json()).updatedAt;
+          notify("Saved to your account");
+        } catch { notify("Saved locally. Account sync failed. Try again."); }
+      } else notify("Saved in this browser");
     } catch {
       notify("Storage unavailable");
     }
@@ -435,7 +489,19 @@ export function Playground({
       data-static={!fx.motion}
       style={
         {
+          "--whim-summary": design.calendar.showSummary ? "grid" : "none",
+          "--whim-date-size": design.calendar.dateSize + "px",
+          "--whim-chip-size": design.calendar.chipSize + "px",
+          "--whim-weekday-size": design.calendar.weekdaySize + "px",
+          "--whim-spacing": design.spacing + "px",
+          "--whim-chip-height": design.chipHeight + "px",
+          "--whim-field-height": design.fieldHeight + "px",
           "--paper": paper,
+          "--status-present": design.status.present,
+          "--status-departure": design.status.departure,
+          "--status-leave": design.status.leave,
+          "--status-remote": design.status.remote,
+          "--whim-radius": design.radius + "px",
           "--ink": ink,
           "--noise": fx.noise / 100,
           "--lines": fx.lines / 100,
@@ -756,7 +822,7 @@ export function Playground({
             </label>
           ))}
           <p>
-            Colors and typefaces apply across WHIM in this browser. Save to keep your finish and effects.
+            {workspace === "attendance" ? "Save to sync appearance across your devices." : "Colors and typefaces apply across WHIM in this browser. Save to keep your finish and effects."}
           </p>
         </div>
         <footer>

@@ -8,7 +8,7 @@ android {
         applicationId 'online.whimsaas.attendance'
         minSdk 26
         targetSdk 35
-        versionCode 6
+        versionCode 8
         versionName new groovy.json.JsonSlurper().parse(rootProject.file('../release.json')).version
         resValue 'string', 'app_name', "WHIM Attendance v${versionName}"
     }

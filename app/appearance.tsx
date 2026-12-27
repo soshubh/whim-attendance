@@ -2,24 +2,8 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 
-export const defaultCanvas = "Black";
-
-export const accents = [
-  "Orange",
-  "Blue",
-  "Jade",
-  "Violet",
-  "Red",
-  "Cyan",
-] as const;
-export const fonts = [
-  "WHIM",
-  "System",
-  "Arial",
-  "Georgia",
-  "Mono",
-  "Serif",
-] as const;
+import { accents, fonts, defaultCanvas } from "@/lib/design";
+export { accents, fonts, defaultCanvas } from "@/lib/design";
 const key = "whim.appearance";
 const changed = "whim-appearance-change";
 

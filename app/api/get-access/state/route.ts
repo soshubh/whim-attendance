@@ -49,6 +49,7 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         next: profile.onboarding_completed ? "dashboard" : "setup",
+        fullName: profile.full_name,
         automationToken: shortcut.is_active ? shortcut.token : null,
       },
       { headers: { "Cache-Control": "private, no-store", Vary: "Cookie, X-WHIM-Client" } },

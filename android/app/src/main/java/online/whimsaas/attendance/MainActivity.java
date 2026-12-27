@@ -11,7 +11,7 @@ import android.os.*;
 import android.provider.Settings;
 
 import android.view.*;
-import android.webkit.*;
+
 import android.widget.*;
 import com.google.android.gms.location.*;
 
@@ -20,10 +20,13 @@ import java.text.DateFormat;
 import java.util.Date;
 
 public class MainActivity extends Activity {
-    static final int ORANGE=0xffff4c00, INK=0xff171717, MUTED=0xff575757, PAPER=0xfff6f6f5, WHITE=Color.WHITE;
-    static final int GAP=16, PAD=24, ROUND=20;
+    static int ORANGE=0xffff4c00, INK=0xff171717, MUTED=0xff575757, PAPER=0xfff6f6f5, WHITE=Color.WHITE;
+    static final int GAP=16, PAD=24, ROUND=4;
     private SharedPreferences prefs;
-    private WebView web;
+    private NativeCalendar calendar;
+    LinearLayout root, nav;
+    int edge;
+    Typeface face=Typeface.DEFAULT;
     private ScrollView automation;
     private LinearLayout form;
     private Button calendarTab, officeTab;
@@ -42,7 +45,7 @@ public class MainActivity extends Activity {
     int dp(int n) { return Math.round(n*getResources().getDisplayMetrics().density); }
     GradientDrawable surface(int color,int radius) {
         GradientDrawable d=new GradientDrawable();
-        d.setColor(color); d.setCornerRadius(dp(radius)); return d;
+        d.setStroke(dp(1),edge); d.setColor(color); d.setCornerRadius(dp(radius)); return d;
     }
     LinearLayout column(int pad) {
         LinearLayout v=new LinearLayout(this);
@@ -57,13 +60,13 @@ public class MainActivity extends Activity {
         TextView t=new TextView(this);
         t.setText(value); t.setTextSize(size); t.setTextColor(bold?INK:MUTED);
         t.setLineSpacing(dp(2),1);
-        if(bold)t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setTypeface(face,bold?Typeface.BOLD:Typeface.NORMAL);
         add(parent,t,parent.getChildCount()==0?0:8); return t;
     }
     Button button(String title,boolean primary,View.OnClickListener onClick) {
         Button b=new Button(this); b.setAllCaps(false); b.setText(title); b.setTextSize(15);
-        b.setTypeface(Typeface.DEFAULT_BOLD); b.setMinHeight(dp(52));
-        b.setBackground(surface(primary?ORANGE:PAPER,32)); b.setTextColor(primary?WHITE:INK);
+        b.setTypeface(face,Typeface.BOLD); b.setMinHeight(dp(52));
+        b.setBackground(surface(primary?ORANGE:PAPER,ROUND)); b.setTextColor(primary?WHITE:INK);
         b.setOnClickListener(onClick); return b;
     }
     LinearLayout card(String title) {
@@ -76,50 +79,18 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         prefs=OfficeFence.prefs(this);
         finder=new OfficeLocation(this);
-        LinearLayout root=column(0); root.setBackgroundColor(WHITE);
+        Account.init(getSharedPreferences("native_account",MODE_PRIVATE));
+        root=column(0); root.setBackgroundColor(WHITE);
         root.setOnApplyWindowInsetsListener((v,i)->{
             v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());
             return i.consumeSystemWindowInsets();
         });
         FrameLayout content=new FrameLayout(this);
         root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
-        web=new WebView(this);
-        web.getSettings().setUserAgentString(web.getSettings().getUserAgentString()+" WHIMAndroid/"+BuildConfig.VERSION_NAME);
-        web.getSettings().setJavaScriptEnabled(true);
-        web.getSettings().setDomStorageEnabled(true);
-        web.getSettings().setAllowFileAccess(false);
-        web.getSettings().setAllowContentAccess(false);
-        web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        web.setWebViewClient(new WebViewClient(){
-            @Override public void onPageStarted(WebView view,String url,Bitmap icon) {
-                Uri target=Uri.parse(url);
-                if(trusted(target) && "/setup".equals(target.getPath()))openOffice();
-            }
-            @Override public void doUpdateVisitedHistory(WebView v,String url,boolean reload) {
-                visit(url);
-            }
-            @Override public void onPageFinished(WebView v,String url) {
-                // Older deployments still render the iPhone action in the shared calendar.
-                if (url != null && trusted(Uri.parse(url))) {
-                    v.evaluateJavascript("(()=>{if(document.getElementById('whim-android'))return;"+
-                        "const style=document.createElement('style');style.id='whim-android';"+
-                        "style.textContent='.app-dashboard-identity-actions button[aria-label=\"Open setup panel\"],.app-setup-surface{display:none!important}';"+
-                        "document.head.appendChild(style)})()",null);
-                }
-                visit(url);
-            }
-            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
-                return !trusted(req.getUrl());
-            }
-            @Override public void onReceivedError(WebView v,WebResourceRequest req,WebResourceError error) {
-                if(req.isForMainFrame()) message("Calendar unavailable. Tap Calendar to retry.");
-            }
-        });
-        content.addView(web);
-        automation=new ScrollView(this); automation.setBackgroundColor(PAPER);
-        form=column(PAD); automation.addView(form); content.addView(automation);
-        LinearLayout nav=column(8); nav.setOrientation(LinearLayout.HORIZONTAL);
-        calendarTab=button("Calendar",false,v->showWeb("/attendance"));
+        calendar=new NativeCalendar(this);
+        content.addView(calendar.view);
+        nav=column(6); nav.setOrientation(LinearLayout.HORIZONTAL);
+        calendarTab=button("Calendar",false,v->openCalendar());
         officeTab=button("Office",false,v->openOffice());
         for(Button b:new Button[]{calendarTab,officeTab}) {
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
@@ -129,49 +100,36 @@ public class MainActivity extends Activity {
         showOffice(); refresh();
         prefs.registerOnSharedPreferenceChangeListener(updates);
         Delivery.schedule(this);
-        if(Account.cookie().isEmpty()) {
-            if(prefs.getBoolean("active",false))OfficeFence.pause(this);
-            showWeb("/get-access");
-        }
-        else if(prefs.getBoolean("active",false)) showWeb("/attendance");
-        else openOffice();
+        if(Account.cookie().isEmpty() && prefs.getBoolean("active",false))OfficeFence.pause(this);
+        openCalendar();
     }
 
-    boolean trusted(Uri uri) {
-        return "https".equals(uri.getScheme()) && "attendance.whimsaas.online".equals(uri.getHost())
-            && (uri.getPort()==-1 || uri.getPort()==443) && uri.getUserInfo()==null;
+    void openCalendar(){
+        finder.cancel(); finding=false; waitingForOffice=false;
+        tabs(false);
+        calendar.start();
+    }
+    void expired(){
+        connectionId++; connecting=false; connectedSession="";
+        if(prefs.getBoolean("active",false))OfficeFence.pause(this);
+        Account.clear(); openCalendar();
+    }
+    void applyPalette(int paper,int ink,int border,Typeface font){
+        PAPER=WHITE=paper; INK=ORANGE=ink; edge=border; face=font;
+        MUTED=(ink&0xffffff)|0xc0000000;
+        root.setBackgroundColor(paper); automation.setBackgroundColor(paper);
+        getWindow().getDecorView().setSystemUiVisibility(ink==Color.BLACK?
+            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0);
+        getWindow().setStatusBarColor(paper); getWindow().setNavigationBarColor(paper);
     }
     void tabs(boolean office) {
         automation.setVisibility(office?View.VISIBLE:View.GONE);
-        web.setVisibility(office?View.GONE:View.VISIBLE);
+        calendar.view.setVisibility(office?View.GONE:View.VISIBLE);
         for(Button b:new Button[]{calendarTab,officeTab}) {
             boolean chosen=office==(b==officeTab);
-            b.setSelected(chosen); b.setBackground(surface(chosen?INK:WHITE,32)); b.setTextColor(chosen?WHITE:MUTED);
+            b.setSelected(chosen); b.setBackground(surface(chosen?INK:WHITE,ROUND)); b.setTextColor(chosen?WHITE:MUTED);
         }
     }
-    void showWeb(String path) {
-        finder.cancel(); finding=false;
-        waitingForOffice=false;
-        tabs(false); web.loadUrl(Delivery.SITE+path);
-    }
-
-    private void visit(String url) {
-        if(url==null || isDestroyed())return;
-        Uri uri=Uri.parse(url);
-        if(!trusted(uri))return;
-        String path=uri.getPath();
-        if(path==null)return;
-        if(path.equals("/logout") || (path.equals("/get-access") && Account.cookie().isEmpty())){
-            connectionId++; connecting=false; connectedSession="";
-            if(prefs.getBoolean("active",false))OfficeFence.pause(this);
-            return;
-        }
-        if(path.equals("/setup") || path.equals("/attendance") || path.startsWith("/attendance/")){
-            if(path.equals("/setup") || (!prefs.contains("lat") && connectedSession.isEmpty()))openOffice();
-            else connect();
-        }
-    }
-
     void openOffice(){
         waitingForOffice=true;
         showOffice();refresh();
@@ -200,8 +158,7 @@ public class MainActivity extends Activity {
                 if(!session.equals(Account.cookie())){if(waitingForOffice)openOffice();return;}
                 if(signedOut || "".equals(token)){
                     if(prefs.getBoolean("active",false))OfficeFence.pause(this);
-                    if(signedOut)CookieManager.getInstance().setCookie(Delivery.SITE,"whim_session=; Path=/; Secure; HttpOnly; Max-Age=0");
-                    if(waitingForOffice)showWeb("/get-access");
+                    if(signedOut)expired(); else openCalendar();
                     return;
                 }
                 boolean conflict=token!=null && prefs.contains("token") && !token.equals(prefs.getString("token",""));
@@ -236,10 +193,11 @@ public class MainActivity extends Activity {
                 boolean signIn=Account.cookie().isEmpty();
                 text(account,signIn?"Sign in to use automatic attendance.":"Check your connection and try again.",15,false);
                 add(account,button(signIn?"Sign in":"Retry connection",true,v->{
-                    if(signIn)showWeb("/get-access");else openOffice();
+                    if(signIn)openCalendar();else openOffice();
                 }),GAP);
             }
-            if(!linked)return;
+            if(linked)add(form,button("Disconnect and clear this phone",false,v->disconnect()),GAP);
+            return;
         }
         LinearLayout office=card("Office location");
         position=text(office,"",15,false);
@@ -254,7 +212,7 @@ public class MainActivity extends Activity {
             RadioGroup radii=new RadioGroup(this);
             for(int n:sizes) {
                 RadioButton b=new RadioButton(this); b.setText(n+" metres"+(n==150?"  ·  Recommended":""));
-                b.setTextColor(INK); b.setMinHeight(dp(44)); b.setId(View.generateViewId()); radii.addView(b);
+                b.setTextColor(INK); b.setMinHeight(dp(44)); b.setId(View.generateViewId()); b.setTextColor(INK); radii.addView(b);
                 b.setChecked(n==prefs.getInt("radius",150));
                 b.setOnCheckedChangeListener((v,checked)->{if(checked)prefs.edit().putInt("radius",n).apply();});
             }
@@ -268,14 +226,15 @@ public class MainActivity extends Activity {
         });
         enableButton.setEnabled(active || (ready && !finding));
         add(privacy,enableButton,GAP);
-        if(linked)add(form,button("Disconnect and clear this phone",false,v->new AlertDialog.Builder(this)
+        if(linked)add(form,button("Disconnect and clear this phone",false,v->disconnect()),GAP);
+    }
+    void disconnect(){
+        new AlertDialog.Builder(this)
             .setTitle("Disconnect WHIM?").setMessage("Remove your saved location, account link and unsent events from this phone?")
             .setNegativeButton("Cancel",null).setPositiveButton("Disconnect",(d,i)->{
                 connectionId++; connecting=false; connectedSession="";finder.cancel(); finding=false;
-                Delivery.disconnect(this);CookieManager.getInstance().removeAllCookies(done->showWeb("/get-access"));
-                WebStorage.getInstance().deleteAllData(); web.loadUrl("about:blank");web.clearHistory();
-                showOffice();refresh();
-            }).show()),GAP);
+                Delivery.disconnect(this);calendar.logout();
+            }).show();
     }
     void refresh() {
         if(summary==null)return;
@@ -284,6 +243,7 @@ public class MainActivity extends Activity {
         int count=Delivery.queue(prefs).size();
         String last=prefs.contains("time")?"\nLast "+prefs.getString("last","")+" · "+DateFormat.getDateTimeInstance(3,3).format(new Date(prefs.getLong("time",0))):"";
         summary.setText((active?"Active":"Off")+(count>0?"  ·  "+count+" pending":"")+last+"\n"+prefs.getString("notice",""));
+        if(connectedSession.isEmpty()){summary.setText(prefs.getString("notice",""));return;}
         if(position!=null)position.setText(prefs.contains("lat")?
             "Office saved  ·  "+prefs.getInt("radius",150)+" m radius":
             "Use your current location or pin your office on the map.");
@@ -369,22 +329,27 @@ public class MainActivity extends Activity {
             }else{Delivery.schedule(this);message("Office automation enabled");}
         });
     }
+    @Override protected void onPause(){
+        calendar.feed.pause();
+        super.onPause();
+    }
     @Override protected void onResume(){
         super.onResume();
+        calendar.feed.resume();
+        if(calendar.view.isShown())calendar.resume();
         if(prefs.getBoolean("active",false)&&!OfficeFence.allowed(this)){
             OfficeFence.pause(this);showOffice();
         }
         refresh();
     }
     @Override public void onBackPressed(){
-        if(web.getVisibility()==View.VISIBLE&&web.canGoBack())web.goBack();
-        else if(web.getVisibility()==View.VISIBLE){openOffice();}
+        if(automation.getVisibility()==View.VISIBLE)openCalendar();
         else super.onBackPressed();
     }
     @Override protected void onDestroy(){
         prefs.unregisterOnSharedPreferenceChangeListener(updates);
         finder.cancel();connectionId++;
         if(picker!=null)picker.dismiss();
-        web.destroy();super.onDestroy();
+        calendar.close();super.onDestroy();
     }
 }

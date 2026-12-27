@@ -859,18 +859,6 @@ export function AttendanceDashboard({
         badges.push({ label: "Weekly Off", tone: "weekoff" });
       }
 
-      const maxBadgeSlots = 3;
-      const visibleBadges =
-        badges.length > maxBadgeSlots
-          ? [
-              ...badges.slice(0, maxBadgeSlots - 1),
-              {
-                label: `+${badges.length - (maxBadgeSlots - 1)} more`,
-                tone: "summary" as const,
-              },
-            ]
-          : badges;
-
       cells.push({
         dateKey,
         dayNumber: date.getDate(),
@@ -880,7 +868,7 @@ export function AttendanceDashboard({
         hasLeave,
         hasWeeklyOff,
         hasWfh,
-        badges: range === "Month" && !activity ? visibleBadges : badges,
+        badges,
       });
     }
 
@@ -888,7 +876,7 @@ export function AttendanceDashboard({
       calendarCells: cells,
       calendarRowCount: totalGridCells / 7,
     };
-  }, [activity, adjacentLogs, range, settingsState.recurringRules, hasHydrated, logsByDate, monthKey, todayKey]);
+  }, [adjacentLogs, settingsState.recurringRules, hasHydrated, logsByDate, monthKey, todayKey]);
 
   const selectedDateDetail = useMemo<SelectedDateDetail | null>(() => {
     if (!selectedDateKey) {

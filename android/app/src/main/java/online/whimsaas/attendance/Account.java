@@ -1,74 +1,77 @@
 package online.whimsaas.attendance;
 
-import android.webkit.CookieManager;
+import android.content.SharedPreferences;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
-import java.util.regex.*;
+import java.util.*;
 import org.json.JSONObject;
 
 final class Account {
-    private static final Pattern SESSION = Pattern.compile("(?:^|;\\s*)(whim_session=[a-f0-9]{64})(?:;|$)");
-    private static final Pattern ARRIVAL = Pattern.compile(Pattern.quote(Delivery.SITE) + "/i/([A-Za-z0-9]{24})(?![A-Za-z0-9])");
-
-    static String cookie() {
-        String all = CookieManager.getInstance().getCookie(Delivery.SITE + "/");
-        Matcher match = SESSION.matcher(all == null ? "" : all);
-        return match.find() ? match.group(1) : "";
-    }
-
+    private static SharedPreferences storage;
+    static void init(SharedPreferences prefs) { storage=prefs; }
+    static String cookie() { return storage.getString("whim_session",""); }
+    static void clear() { storage.edit().clear().apply(); }
     static final class SignedOut extends IOException {}
 
-    private static String request(String path, String session, boolean post) throws IOException {
-        HttpURLConnection http = (HttpURLConnection)new URL(Delivery.SITE + path).openConnection();
+    static JSONObject request(String path,String method,JSONObject data) throws Exception {
+        return send(path,method,data,cookie());
+    }
+    static JSONObject send(String path,String method,JSONObject data,String session) throws Exception {
+        HttpURLConnection http=(HttpURLConnection)new URL(Delivery.SITE+path).openConnection();
         try {
             http.setInstanceFollowRedirects(false);
             http.setUseCaches(false);
             http.setConnectTimeout(10000);
             http.setReadTimeout(20000);
-            http.setRequestProperty("Cookie", session);
-            http.setRequestProperty("X-WHIM-Client", "android");
-            if (post) {
-                http.setRequestMethod("POST");
+            http.setRequestMethod(method);
+            http.setRequestProperty("Cookie",path.endsWith("/code")?storage.getString("whim_challenge",""):session);
+            http.setRequestProperty("X-WHIM-Client","android");
+            if(data!=null){
                 http.setRequestProperty("Content-Type","application/json");
                 http.setDoOutput(true);
-                try (OutputStream out = http.getOutputStream()) { out.write(new byte[]{123,125}); }
+                try(OutputStream out=http.getOutputStream()){out.write(data.toString().getBytes(StandardCharsets.UTF_8));}
             }
-            int status = http.getResponseCode();
-            if (status == 401 || status == 403 || status == 307) throw new SignedOut();
-            if (status != 200) throw new IOException("WHIM request failed");
-            try (Reader in = new InputStreamReader(http.getInputStream(),StandardCharsets.UTF_8)) {
-                StringBuilder body = new StringBuilder();
-                char[] chunk = new char[8192];
-                int n;
-                while ((n = in.read(chunk)) != -1) {
-                    if (body.length() + n > 2000000) throw new IOException("Unexpected response size");
+            int status=http.getResponseCode();
+            if(status==401 || status==403 && path.endsWith("/state"))throw new SignedOut();
+            if(path.equals("/logout") && status/100==3)return new JSONObject();
+            boolean ok=status/100==2;
+            StringBuilder body=new StringBuilder();
+            InputStream stream=ok?http.getInputStream():http.getErrorStream();
+            if(stream==null)throw new IOException("Service unavailable");
+            try(Reader in=new InputStreamReader(stream,StandardCharsets.UTF_8)){
+                char[] chunk=new char[8192]; int n;
+                while((n=in.read(chunk))!=-1){
+                    if(body.length()+n>4000000)throw new IOException("Response too large");
                     body.append(chunk,0,n);
                 }
-                return body.toString();
             }
-        } finally { http.disconnect(); }
+            JSONObject result=new JSONObject(body.toString());
+            if(!ok)throw new IOException(result.optString("error","Request failed"));
+            if(path.endsWith("/code")){
+                String name=data.has("token")?"whim_session":"whim_challenge";
+                for(Map.Entry<String,List<String>> entry:http.getHeaderFields().entrySet()){
+                    if(!"set-cookie".equalsIgnoreCase(entry.getKey()))continue;
+                    for(String value:entry.getValue()){
+                        String pair=value.split(";",2)[0];
+                        if(pair.matches(name+"=[a-f0-9]{48,64}")){
+                            storage.edit().putString(name,pair).apply();
+                            return result;
+                        }
+                    }
+                }
+                throw new IOException("Sign-in session unavailable");
+            }
+            return result;
+        }finally{http.disconnect();}
     }
 
     static String connect(String session) throws Exception {
-        JSONObject state = new JSONObject(request("/api/get-access/state", session, false));
-        String next = state.getString("next");
-        if ("name".equals(next)) return "";
-        if (!"dashboard".equals(next) && !"setup".equals(next)) throw new IOException("Unsupported account");
-        String token = state.has("automationToken") ? state.optString("automationToken","") : legacyToken(session);
-        if (!token.matches("[A-Za-z0-9]{24}")) throw new IOException("Inactive automation");
-        if ("setup".equals(next) && !new JSONObject(request("/api/setup/complete",session,true)).getBoolean("ok"))
-            throw new IOException("Setup incomplete");
-        return token;
-    }
-
-    // Compatibility with the deployed website before the Android JSON response.
-    private static String legacyToken(String session) throws IOException {
-        String html = request("/setup", session, false);
-        Matcher match = ARRIVAL.matcher(html);
-        if (!match.find()) throw new IOException("Office link unavailable");
-        String token = match.group(1);
-        if (!html.contains(Delivery.SITE + "/o/" + token)) throw new IOException("Inconsistent office links");
+        JSONObject state=send("/api/get-access/state","GET",null,session);
+        if("name".equals(state.optString("next")))return "";
+        String token=state.optString("automationToken","");
+        if(!token.matches("[A-Za-z0-9]{24}"))throw new IOException("Automation unavailable");
+        if("setup".equals(state.optString("next")))send("/api/setup/complete","POST",new JSONObject(),session);
         return token;
     }
 }

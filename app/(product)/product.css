@@ -1558,13 +1558,8 @@ select {
   cursor: pointer;
 }
 
-.app-attendance-nav-arrows {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-}
-
 .app-attendance-nav-button {
+  flex: none;
   width: var(--foundation-space-20);
   height: var(--foundation-space-32);
   border: 0;
@@ -2120,7 +2115,7 @@ select {
   display: flex;
   justify-content: center;
   align-items: center;
-  font-size: var(--foundation-type-12);
+  font-size: calc(var(--whim-weekday-size, 10px) + 2px);
   font-weight: var(--foundation-weight-medium);
   color: var(--foundation-color-text);
 }
@@ -2212,7 +2207,7 @@ select {
 }
 
 .app-attendance-date-number {
-  font-size: var(--foundation-type-12);
+  font-size: var(--whim-date-size, var(--foundation-type-12));
   font-weight: var(--foundation-weight-medium);
   color: var(--foundation-color-text);
 }
@@ -2232,9 +2227,13 @@ select {
   );
 }
 
+.attendance-compact-label {
+  display: none;
+}
+
 .app-attendance-date-details {
   display: grid;
-  grid-auto-rows: minmax(0, var(--foundation-space-24));
+  grid-auto-rows: minmax(0, calc(var(--whim-chip-height, 16px) + var(--foundation-space-8)));
   gap: var(--foundation-space-4);
   width: 100%;
   overflow: hidden;
@@ -2250,7 +2249,7 @@ select {
   padding: 0 10px;
   border: 1px solid transparent;
   border-radius: var(--foundation-radius-8);
-  font-size: var(--foundation-type-10);
+  font-size: calc(var(--whim-chip-size, 9px) + 1px);
   font-weight: var(--foundation-weight-medium);
   line-height: 1.2;
   white-space: nowrap;
@@ -2511,7 +2510,7 @@ select {
   }
 
   .app-attendance-mobile-top-summary {
-    display: grid;
+    display: var(--whim-summary, grid);
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
   }
@@ -2765,14 +2764,15 @@ select {
   }
 
   .app-attendance-weekday-cell {
-    padding: 14px 0 10px;
-    font-size: 10px;
+    height: var(--foundation-space-32);
+    padding: 0;
+    font-size: var(--whim-weekday-size, 10px);
   }
 
   .app-attendance-date-cell {
-    min-height: 84px;
+    min-height: 0;
     height: 100%;
-    padding: 6px;
+    padding: 2px;
     border-radius: 0;
     gap: 2px;
   }
@@ -2792,13 +2792,40 @@ select {
 
   .app-attendance-date-head {
     gap: 4px;
+    padding-inline: 2px;
+    line-height: 14px;
   }
 
   .app-attendance-date-details {
     width: 100%;
     min-height: 0;
     display: grid;
-    gap: 4px;
+    grid-auto-rows: minmax(0, var(--whim-chip-height, var(--foundation-space-16)));
+    gap: 2px;
+  }
+
+  .app-attendance-date-details .app-attendance-date-detail {
+    min-height: 0;
+    padding: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .app-attendance-date-details .app-attendance-date-detail > span:first-child {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+
+  .app-attendance-date-details .attendance-compact-label {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .app-attendance-date-details .app-attendance-date-detail:is(.is-present-in, .is-present-out) {
+    color: color-mix(in srgb, var(--status-color) 75%, var(--foundation-color-text));
   }
 
   .app-attendance-date-detail {
@@ -2807,7 +2834,7 @@ select {
     height: auto;
     padding: 0 6px;
     border-radius: var(--foundation-radius-6);
-    font-size: 9px;
+    font-size: var(--whim-chip-size, 9px);
     line-height: 1.1;
     border-width: 1px;
     flex: initial;
@@ -2948,7 +2975,7 @@ select {
   justify-content: center;
   gap: var(--foundation-space-6);
   min-width: 0;
-  height: var(--foundation-space-40);
+  height: var(--whim-field-height, var(--foundation-space-40));
   padding-inline: var(--foundation-space-8);
   background: var(--foundation-color-background);
   color: var(--foundation-color-text);

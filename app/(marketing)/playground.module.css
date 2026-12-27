@@ -855,7 +855,7 @@ html:has(.page, .canvas)::-webkit-scrollbar {
 .setupBody,
 .workspace {
   --field-height: 48px;
-  --field-radius: 4px;
+  --field-radius: var(--whim-radius, 4px);
 }
 .auth {
   grid-column: 1 / -1;
@@ -1074,12 +1074,6 @@ html:has(.page, .canvas)::-webkit-scrollbar {
 
 }
 
-.workspace {
-  --status-present: #00b843;
-  --status-departure: #f87171;
-  --status-leave: #dba400;
-  --status-remote: #0062ff;
-}
 .workspace :global(.app-attendance-date-detail),
 .workspace :global(.app-attendance-sidebar-detail-item),
 .workspace :global(.app-admin-status-pill) {
@@ -1114,6 +1108,34 @@ html:has(.page, .canvas)::-webkit-scrollbar {
   .workspace[data-view="attendance"] {
     width: 100%;
   }
+  .workspace[data-view="attendance"]:has(:global(.app-attendance-date-grid)) {
+    --profile-clearance: calc(100px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: var(--profile-clearance);
+  }
+  .workspace :global(.app-dashboard-shell):has(:global(.app-attendance-date-grid)) {
+    min-height: 0;
+    grid-template-rows: auto;
+  }
+  .workspace :global(.app-attendance-board):has(:global(.app-attendance-date-grid)) {
+    min-height: calc(100dvh - var(--profile-clearance));
+    grid-template-rows: auto 1fr;
+  }
+  .workspace :global(.app-attendance-main-stage):has(:global(.app-attendance-date-grid)) {
+    min-height: calc(var(--month-weeks, 5) * 56px + var(--foundation-space-32));
+  }
+  .workspace :global(.app-attendance-main-stage):has(:global(.app-attendance-date-cell:nth-child(36))) {
+    --month-weeks: 6;
+  }
+  .workspace :global(.app-attendance-board):has(:global(.app-attendance-date-grid)) :global(.app-attendance-sidebar-fixed) {
+    gap: var(--foundation-space-8);
+  }
+  .workspace :global(.app-attendance-board):has(:global(.app-attendance-date-grid)) :global(.attendance-views) {
+    padding-bottom: var(--foundation-space-8);
+  }
+  .workspace :global(.app-attendance-board):has(:global(.app-attendance-date-grid)) :global(.app-attendance-mobile-top-summary-card) {
+    gap: var(--foundation-space-4);
+    padding-block: var(--foundation-space-6);
+  }
   .workspace[data-view="attendance"] :global(.app-attendance-calendar-card),
   .workspace[data-view="attendance"] :global(.app-attendance-date-grid),
   .workspace[data-view="attendance"] :global(.app-attendance-date-cell) {
@@ -1124,7 +1146,7 @@ html:has(.page, .canvas)::-webkit-scrollbar {
   }
   .workspace[data-view="attendance"] :global(.app-attendance-sidebar-fixed) > *,
   .workspace[data-view="attendance"] :global(.app-attendance-sidebar-scroll) {
-    margin-inline: var(--foundation-space-16);
+    margin-inline: var(--whim-spacing, var(--foundation-space-16));
   }
   .workspace[data-view="attendance"] :global(.attendance-views) {
     position: relative;
@@ -1133,7 +1155,7 @@ html:has(.page, .canvas)::-webkit-scrollbar {
   .workspace[data-view="attendance"] :global(.attendance-views)::after {
     content: "";
     position: absolute;
-    inset: auto calc(var(--foundation-space-16) * -1) 0;
+    inset: auto calc(var(--whim-spacing, var(--foundation-space-16)) * -1) 0;
     border-bottom: var(--rule);
     pointer-events: none;
   }

@@ -125,7 +125,6 @@ export function DashboardLeftPanel({
             <button type="button" className="app-attendance-today-button" onClick={onToday}>
               Today
             </button>
-            <div className="app-attendance-nav-arrows">
             <button
               type="button"
               className="app-attendance-nav-button"
@@ -134,6 +133,7 @@ export function DashboardLeftPanel({
             >
               &#8249;
             </button>
+            <span className="app-attendance-month-label">{monthLabel}</span>
             <button
               type="button"
               className="app-attendance-nav-button"
@@ -142,8 +142,6 @@ export function DashboardLeftPanel({
             >
               &#8250;
             </button>
-            </div>
-            <span className="app-attendance-month-label">{monthLabel}</span>
           </div>
 
           {controls}
