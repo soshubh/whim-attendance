@@ -1,3 +1,4 @@
+import * as design from "../lib/design.ts";
 import postcss from "postcss";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -140,6 +141,7 @@ test("landing destinations accept programmatic focus without extra Tab stops", a
     },
   );
   const imports = (name) => {
+    if (name === "@/lib/design") return design;
     if (name === "react/jsx-runtime") return require(name);
     if (name === "react")
       return {

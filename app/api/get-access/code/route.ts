@@ -80,10 +80,11 @@ export async function POST(request: Request) {
     }
     const code = String(randomInt(1000000)).padStart(6, "0");
     const challenge = randomBytes(24).toString("hex");
-    const reserved = await atomic(async (tx) => {
+    const retrySeconds = await atomic(async (tx) => {
       const rows = await findRecords("Whim_code", { owner }, tx);
-      if (rows.length > 1 || Number(rows[0]?.values.sent ?? 0) > now - 30000)
-        return false;
+      if (rows.length > 1) throw new Error("Duplicate challenge records");
+      const remaining = Number(rows[0]?.values.sent ?? 0) + 30000 - now;
+      if (remaining > 0) return Math.ceil(remaining / 1000);
       await saveRecord(
         "Whim_code",
         {
@@ -97,9 +98,12 @@ export async function POST(request: Request) {
         tx,
         rows[0],
       );
-      return true;
+      return 0;
     });
-    if (!reserved) return fail("Too many requests", 429);
+    if (retrySeconds) return Response.json(
+      { error: `Please wait ${retrySeconds} seconds before requesting another code.` },
+      { status: 429, headers: { "Retry-After": String(retrySeconds) } },
+    );
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       redirect: "error",

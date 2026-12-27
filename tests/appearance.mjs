@@ -1,3 +1,4 @@
+import * as design from "../lib/design.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -20,7 +21,7 @@ test("preview choices persist across dashboard mounts and are scoped to the app"
       getItem: key => storage.get(key),
       setItem: (key, value) => storage.set(key, value),
     },
-    require: () => ({
+    require: name => name === "@/lib/design" ? design : ({
       useSyncExternalStore: (_, read) => read(),
       useEffect: effect => { cleanup = effect(); },
     }),

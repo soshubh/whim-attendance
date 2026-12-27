@@ -87,6 +87,11 @@ public class MainActivity extends Activity {
         });
         FrameLayout content=new FrameLayout(this);
         root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
+        // NativeCalendar applies the initial palette to both screens.
+        automation=new ScrollView(this);
+        form=column(PAD);
+        automation.addView(form);
+        content.addView(automation);
         calendar=new NativeCalendar(this);
         content.addView(calendar.view);
         nav=column(6); nav.setOrientation(LinearLayout.HORIZONTAL);

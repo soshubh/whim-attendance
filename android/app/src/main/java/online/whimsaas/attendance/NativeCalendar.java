@@ -59,6 +59,7 @@ final class NativeCalendar {
     }
     JSONObject get(String path)throws Exception{return Account.request("/api/"+path,"GET",null);}
     void logout(){
+        retryAt=0;
         String session=Account.cookie();
         io.execute(()->{try{Account.send("/logout","GET",null,session);}catch(Exception ignored){}});
         a.expired();
@@ -82,26 +83,103 @@ final class NativeCalendar {
         e.setTypeface(a.face);e.setSingleLine();e.setInputType(type);e.setBackground(a.surface(PAPER,radius));
         e.setPadding(dp(12),dp(12),dp(12),dp(12));a.add(p,e,12);return e;
     }
+    boolean submitting;
+    long retryAt;
+    void countdown(Button button,String title){
+        if(!button.isAttachedToWindow())return;
+        long seconds=(retryAt-System.currentTimeMillis()+999)/1000;
+        button.setEnabled(!submitting && seconds<=0);
+        button.setAlpha(button.isEnabled()?1f:.6f);
+        button.setText(seconds>0?title+" in "+seconds+"s":title);
+        if(seconds>0)button.postDelayed(()->countdown(button,title),1000);
+    }
     void login(String email,boolean profile){
-        clear();a.nav.setVisibility(View.GONE);view.setPadding(dp(gap),dp(48),dp(gap),0);
-        title(view,profile?"Your name":email.isEmpty()?"Sign in to WHIM":"Check your email");
+        clear();a.nav.setVisibility(View.GONE);
+        ScrollView scroll=new ScrollView(a);
+        scroll.setFillViewport(true);
+        view.addView(scroll,-1,-1);
+        LinearLayout form=a.column(gap);
+        form.setGravity(Gravity.CENTER);
+        scroll.addView(form,-1,-2);
         boolean code=!email.isEmpty();
-        a.text(view,profile?"How should we address you?":code?"Enter the six-digit code sent to "+email:"Get a sign-in code by email.",14,false);
-        EditText value=input(view,profile?"Full name":code?"Code":"Email",profile?1:code?2:33);
-        action(view,profile?"Continue":code?"Sign in":"Send code",()->{
+        a.text(form,profile?"Your name":code?"Check your email":"Sign in to WHIM",24,true).setGravity(Gravity.CENTER);
+        a.text(form,profile?"How should we address you?":code?"Enter the six-digit code sent to "+email:"Get a sign-in code by email.",14,false).setGravity(Gravity.CENTER);
+        EditText value=input(form,profile?"Full name":code?"Code":"Email",profile?1:code?2:33);
+        value.setGravity(Gravity.CENTER);
+        if(code)value.setFilters(new InputFilter[]{new InputFilter.LengthFilter(6)});
+        TextView error=a.text(form,"",14,false);
+        error.setGravity(Gravity.CENTER);error.setVisibility(View.GONE);
+        error.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        String title=profile?"Continue":code?"Sign in":"Send code";
+        Button submit=a.button(title,true,null);
+        a.add(form,submit,gap);
+        Button resend=a.button("Resend code",false,null);
+        Button change=a.button("Use another email",false,v->{if(!submitting)logout();});
+        if(code){
+            a.add(form,resend,8);
+            retryAt=Math.max(retryAt,Account.retryAt());
+            resend.post(()->countdown(resend,"Resend code"));
+        }
+        if(code||profile)a.add(form,change,8);
+        View.OnClickListener send=clicked->{
+            if(submitting)return;
+            boolean sending=!profile && (!code || clicked==resend);
             String text=value.getText().toString().trim();
-            if(text.isEmpty())return;
-            run(()->profile?Account.request("/api/get-access/profile","POST",new JSONObject().put("fullName",text)):
-                Account.request("/api/get-access/code","POST",new JSONObject().put("email",code?email:text).put("token",code?text:null)),
-                result->{if(profile||code)start();else login(text,false);});
+            String address=code?email:text.toLowerCase(Locale.ROOT);
+            if(!profile && !code && address.equals(Account.pendingEmail())){login(address,false);return;}
+            if(sending && System.currentTimeMillis()<retryAt)return;
+            if(sending && !android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()){
+                value.setError("Enter a valid email");return;
+            }
+            if(!sending && (profile?text.isEmpty():!text.matches("[0-9]{6}"))){
+                value.setError(profile?"Enter your name":"Enter all six digits");return;
+            }
+            submitting=true;
+            error.setVisibility(View.GONE);
+            submit.setEnabled(false);resend.setEnabled(false);change.setEnabled(false);value.setEnabled(false);
+            submit.setText(sending?"Sending…":profile?"Saving…":"Verifying…");
+            io.execute(()->{
+                Exception failure=null;
+                try{
+                    if(profile)Account.request("/api/get-access/profile","POST",new JSONObject().put("fullName",text));
+                    else{
+                        JSONObject payload=new JSONObject().put("email",address);
+                        if(!sending)payload.put("token",text);
+                        Account.request("/api/get-access/code","POST",payload);
+                    }
+                }catch(Exception e){failure=e;}
+                Exception problem=failure;
+                a.runOnUiThread(()->{
+                    if(a.isDestroyed())return;
+                    submitting=false;
+                    if(problem==null){if(sending)login(address,false);else start();return;}
+                    if(problem instanceof Account.SignedOut){a.expired();return;}
+                    submit.setText(title);submit.setEnabled(true);change.setEnabled(true);value.setEnabled(true);
+                    if(problem instanceof Account.Cooldown){
+                        retryAt=System.currentTimeMillis()+1000L*((Account.Cooldown)problem).seconds;
+                        if(!code)countdown(submit,title);
+                    }
+                    if(code)countdown(resend,"Resend code");
+                    error.setText(problem instanceof Account.Cooldown?
+                        (code?"Use the code already sent or wait to resend.":"Please wait before requesting another code."):
+                        problem instanceof JSONException?"Unexpected sign-in response. Please try again.":problem.getMessage());
+                    error.setVisibility(View.VISIBLE);
+                });
+            });
+        };
+        submit.setOnClickListener(send);resend.setOnClickListener(send);
+        value.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        value.setOnEditorActionListener((v,id,event)->{
+            if(id!=android.view.inputmethod.EditorInfo.IME_ACTION_DONE)return false;
+            if(submit.isEnabled())submit.performClick();
+            return true;
         });
-        if(code||profile)action(view,"Use another email",this::logout);
     }
     void start(){
         ready=false;clear();a.nav.setVisibility(View.GONE);
         if(Account.cookie().isEmpty()){
             filter="All";activity=false;range="Month";focus=LocalDate.now(zone);
-            days.clear();name="";palette(new JSONObject());login("",false);return;
+            days.clear();name="";palette(new JSONObject());login(Account.pendingEmail(),false);return;
         }
         title(view,"Loading attendance…");
         run(()->get("get-access/state"),state->{
@@ -147,7 +225,7 @@ final class NativeCalendar {
         if(colors!=null&&colors.has(canvas))canvas=colors.optJSONArray(canvas).optString(0);
         int paper=Color.parseColor(canvas.startsWith("#")?canvas:"#060606");
         int ink=Color.luminance(paper)>.179?Color.BLACK:Color.WHITE;
-        Typeface face=Typeface.create(font.equals("Mono")?"monospace":font.equals("Georgia")||font.equals("Serif")?"serif":"sans-serif",0);
+        Typeface face=Typeface.create(font.equals("Mono")?"monospace":font.equals("Georgia")||font.equals("Serif")?"serif":"sans-serif",Typeface.NORMAL);
         if(font.equals("WHIM"))face=a.getResources().getFont(R.font.whim);
         gap=design.optInt("spacing",16);radius=design.optInt("radius",4);
         field=design.optInt("fieldHeight",40);chip=design.optInt("chipHeight",16);

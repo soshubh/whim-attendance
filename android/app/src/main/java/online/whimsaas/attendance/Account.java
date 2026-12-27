@@ -12,6 +12,15 @@ final class Account {
     static void init(SharedPreferences prefs) { storage=prefs; }
     static String cookie() { return storage.getString("whim_session",""); }
     static void clear() { storage.edit().clear().apply(); }
+    static String pendingEmail(){
+        if(!storage.contains("whim_challenge") || System.currentTimeMillis()>=storage.getLong("expires",0))return "";
+        return storage.getString("email","");
+    }
+    static long retryAt(){return storage.getLong("retryAt",0);}
+    static final class Cooldown extends IOException {
+        final int seconds;
+        Cooldown(int seconds){super("Please wait before requesting another code.");this.seconds=seconds;}
+    }
     static final class SignedOut extends IOException {}
 
     static JSONObject request(String path,String method,JSONObject data) throws Exception {
@@ -46,6 +55,10 @@ final class Account {
                     body.append(chunk,0,n);
                 }
             }
+            if(status==429 && path.endsWith("/code")){
+                int seconds=http.getHeaderFieldInt("Retry-After",30);
+                throw new Cooldown(Math.max(1,Math.min(seconds,300)));
+            }
             JSONObject result=new JSONObject(body.toString());
             if(!ok)throw new IOException(result.optString("error","Request failed"));
             if(path.endsWith("/code")){
@@ -53,9 +66,14 @@ final class Account {
                 for(Map.Entry<String,List<String>> entry:http.getHeaderFields().entrySet()){
                     if(!"set-cookie".equalsIgnoreCase(entry.getKey()))continue;
                     for(String value:entry.getValue()){
-                        String pair=value.split(";",2)[0];
+                        String pair=value.split(";",2)[0].trim();
                         if(pair.matches(name+"=[a-f0-9]{48,64}")){
-                            storage.edit().putString(name,pair).apply();
+                            SharedPreferences.Editor edit=storage.edit();
+                            if(data.has("token"))edit.clear();
+                            else edit.putString("email",data.getString("email"))
+                                .putLong("expires",System.currentTimeMillis()+600000)
+                                .putLong("retryAt",System.currentTimeMillis()+30000);
+                            edit.putString(name,pair).apply();
                             return result;
                         }
                     }
