@@ -1,3 +1,4 @@
+import styles from "../home.module.css";
 import type { ReactNode } from "react";
 
 import { MarketingPageShell } from "./marketing-page-shell";
@@ -23,30 +24,20 @@ export function LegalPage({
   sections,
 }: LegalPageProps) {
   return (
-    <MarketingPageShell className="marketing-legal-page">
-      <section className="marketing-legal-hero">
-        <span className="marketing-section-label">{eyebrow}</span>
-        <div className="marketing-legal-heading">
-          <h1 className="marketing-hero-title">{title}</h1>
-          <p className="marketing-hero-copy">{intro}</p>
-        </div>
-        <span className="marketing-legal-updated">{lastUpdated}</span>
-      </section>
-
-      <section className="marketing-legal-section">
-        <div className="marketing-legal-stack">
-          {sections.map((section) => (
-            <article key={section.title} className="marketing-legal-card">
-              <h2>{section.title}</h2>
-              <div className="marketing-legal-copy">
-                {section.body.map((paragraph, index) => (
-                  <p key={`${section.title}-${index}`}>{paragraph}</p>
-                ))}
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
+    <MarketingPageShell>
+      <article className={styles.legal} aria-label={eyebrow}>
+        <h1>{title}</h1>
+        <p>{intro}</p>
+        <small>{lastUpdated}</small>
+        {sections.map((section) => (
+          <section key={section.title}>
+            <h2>{section.title}</h2>
+            {section.body.map((paragraph, index) => (
+              <p key={index}>{paragraph}</p>
+            ))}
+          </section>
+        ))}
+      </article>
     </MarketingPageShell>
   );
 }

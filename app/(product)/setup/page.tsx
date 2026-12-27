@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { isAndroidClient } from "@/lib/attendance-platform";
 import { headers } from "next/headers";
-import { GridBackground } from "@/app/components/grid-background";
+import { Playground } from "@/app/(marketing)/playground";
 import {
   ensureShortcutTokenForUser,
   requireAuthenticatedUser,
@@ -19,9 +19,10 @@ export default async function SetupPage() {
   const leaveUrl = `${getEnv().appUrl}/o/${shortcutTokenValue}`;
 
   return (
-    <main className="app-shell app-auth-shell product-surface">
-      <GridBackground />
-      <SetupSurface arrivalUrl={arrivalUrl} leaveUrl={leaveUrl} />
-    </main>
+    <Playground workspace>
+      <main className="app-shell app-auth-shell">
+        <SetupSurface arrivalUrl={arrivalUrl} leaveUrl={leaveUrl} />
+      </main>
+    </Playground>
   );
 }

@@ -1,19 +1,9 @@
+import { attendanceInstant, attendanceMonthStart } from "@/lib/attendance-time";
 import { NextRequest, NextResponse } from "next/server";
 
 import { assertAdminAccess } from "@/lib/admin-access";
 import { COLUMNS, TABLES, officeRequest } from "@/lib/office-store";
 import { sessionClient } from "@/lib/session";
-
-function getMonthRange(monthKey: string) {
-  const [year, month] = monthKey.split("-").map(Number);
-  const start = new Date(year, month - 1, 1);
-  const end = new Date(year, month, 1);
-
-  return {
-    start: start.toISOString(),
-    end: end.toISOString(),
-  };
-}
 
 export async function GET(request: NextRequest) {
   const monthKey = request.nextUrl.searchParams.get("month");
@@ -31,7 +21,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { start, end } = getMonthRange(monthKey);
+  const start = attendanceMonthStart(monthKey);
+  const end = attendanceMonthStart(monthKey, 1);
 
   const { data, error } = await db
     .from("attendance_logs")
@@ -58,6 +49,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid event type" }, { status: 400 });
   }
 
+  const instant = attendanceInstant(body.eventTime);
+  if (Number.isNaN(instant.getTime())) {
+    return NextResponse.json({ error: "Invalid event time" }, { status: 400 });
+  }
+
   try {
     const db = await sessionClient();
     const {
@@ -68,7 +64,7 @@ export async function POST(request: NextRequest) {
       const insertPayload = {
         user_id: user.id,
         event_type: body.eventType,
-        event_time: body.eventTime,
+        event_time: instant.toISOString(),
         leave_category:
           body.eventType === "LEAVE" && typeof body.leaveCategory === "string"
             ? body.leaveCategory

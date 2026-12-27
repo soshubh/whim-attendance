@@ -1,12 +1,11 @@
-import { GridBackground } from "@/app/components/grid-background";
+import { Playground } from "@/app/(marketing)/playground";
 
 import { AdminDashboardClient } from "./admin-dashboard-client";
 
 export default function AdminPage() {
   return (
-    <div className="product-surface">
-      <GridBackground />
+    <Playground workspace>
       <AdminDashboardClient />
-    </div>
+    </Playground>
   );
 }

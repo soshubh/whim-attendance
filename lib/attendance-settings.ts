@@ -1,3 +1,4 @@
+import { attendanceDateKey, attendanceMonthStart } from "@/lib/attendance-time";
 import { database } from "@/lib/rushdb";
 
 type AttendanceLogRow = {
@@ -37,16 +38,6 @@ export type AttendanceSettingsPayload = {
 
 const RANGE_MONTHS_BACK = 24;
 const RANGE_MONTHS_FORWARD = 24;
-
-function getRangeStart() {
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth() - RANGE_MONTHS_BACK, 1);
-}
-
-function getRangeEnd() {
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth() + RANGE_MONTHS_FORWARD + 1, 1);
-}
 
 function normalizeRecurringRules(value: unknown): RecurringLeaveRuleInput[] {
   if (!Array.isArray(value)) {
@@ -94,9 +85,14 @@ function normalizeRecurringRules(value: unknown): RecurringLeaveRuleInput[] {
 }
 
 export async function getAttendanceSettingsForUser(userId: string): Promise<AttendanceSettingsPayload> {
+  return (await getAttendanceSnapshot(userId)).settings;
+}
+
+export async function getAttendanceSnapshot(userId: string) {
   const admin = database();
-  const start = getRangeStart().toISOString();
-  const end = getRangeEnd().toISOString();
+  const month = attendanceDateKey(new Date().toISOString()).slice(0, 7);
+  const start = attendanceMonthStart(month, -RANGE_MONTHS_BACK);
+  const end = attendanceMonthStart(month, RANGE_MONTHS_FORWARD + 1);
 
   const [
     { data, error },
@@ -125,24 +121,22 @@ export async function getAttendanceSettingsForUser(userId: string): Promise<Atte
     throw officeSettingsError;
   }
 
-  const leaveDates = new Map<string, LeaveDateInput>();
+  const leaveDates: LeaveDateInput[] = [];
   const wfhDates = new Map<string, WfhDateInput>();
 
   for (const row of data ?? []) {
-    const date = row.event_time.slice(0, 10);
+    const date = attendanceDateKey(row.event_time);
 
     if (row.event_type === "LEAVE") {
       if (row.leave_category === "Weekly Off" && row.event_label?.startsWith("AUTO_WEEKLY_OFF:")) {
         continue;
       }
 
-      if (!leaveDates.has(date)) {
-        leaveDates.set(date, {
-          date,
-          category: row.leave_category || "Earned Leave",
-          label: row.event_label || "",
-        });
-      }
+      leaveDates.push({
+        date,
+        category: row.leave_category || "Earned Leave",
+        label: row.event_label || "",
+      });
     }
 
     if (row.event_type === "WFH" && !wfhDates.has(date)) {
@@ -150,9 +144,10 @@ export async function getAttendanceSettingsForUser(userId: string): Promise<Atte
     }
   }
 
-  return {
+  const settings: AttendanceSettingsPayload = {
     recurringRules: normalizeRecurringRules(officeSettings?.weekly_off_rules),
-    leaveDates: [...leaveDates.values()],
+    leaveDates,
     wfhDates: [...wfhDates.values()],
   };
+  return { settings, logs: data ?? [] };
 }

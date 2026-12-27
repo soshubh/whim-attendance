@@ -6,6 +6,8 @@ import type { DashboardListEntry, DashboardStatSummary } from "../dashboard-shar
 import { DashboardSurfaceCard } from "./dashboard-surface-card";
 
 type DashboardLeftPanelProps = {
+  controls: React.ReactNode;
+  period: string;
   monthLabel: string;
   stats: DashboardStatSummary;
   presentEntries: DashboardListEntry[];
@@ -18,6 +20,8 @@ type DashboardLeftPanelProps = {
 };
 
 export function DashboardLeftPanel({
+  controls,
+  period,
   monthLabel,
   stats,
   presentEntries,
@@ -88,6 +92,7 @@ export function DashboardLeftPanel({
   function renderDropdownTrigger(
     section: "present" | "leave" | "wfh",
     label: string,
+    count: number,
   ) {
     const isOpen = openSection === section;
 
@@ -98,7 +103,10 @@ export function DashboardLeftPanel({
         aria-expanded={isOpen}
         onClick={() => setOpenSection((current) => (current === section ? null : section))}
       >
-        <span className="app-attendance-stat-card-dropdown-label">{label}</span>
+        <span className="app-attendance-stat-card-title">{label}</span>
+        <span className="app-attendance-stat-card-dropdown-label">
+          {count} {count === 1 ? "day" : "days"}
+        </span>
       </button>
     );
   }
@@ -116,7 +124,7 @@ export function DashboardLeftPanel({
               type="button"
               className="app-attendance-nav-button"
               onClick={onPreviousMonth}
-              aria-label="Previous month"
+              aria-label={`Previous ${period}`}
             >
               &#8249;
             </button>
@@ -125,12 +133,13 @@ export function DashboardLeftPanel({
               type="button"
               className="app-attendance-nav-button"
               onClick={onNextMonth}
-              aria-label="Next month"
+              aria-label={`Next ${period}`}
             >
               &#8250;
             </button>
           </div>
 
+          {controls}
           {isCompactMobile ? (
             <div className="app-attendance-mobile-top-summary" aria-label="Attendance summary">
               <article className="app-attendance-mobile-top-summary-card is-present">
@@ -160,18 +169,17 @@ export function DashboardLeftPanel({
             <section className="app-attendance-stats app-attendance-stats-sidebar">
               <article className={`app-attendance-stat-card${openSection === "present" ? " is-open" : ""}`}>
                 <div className="app-attendance-stat-card-head">
-                  <span className="app-attendance-stat-card-title">Days Present</span>
+                  {renderDropdownTrigger("present", "Present", stats.presentDays)}
                 </div>
                 <div className={`app-attendance-stat-card-panel${openSection === "present" ? " is-open" : ""}`}>
                   <div className="app-attendance-stat-card-panel-inner">
                     {renderEntries(presentEntries, "Present")}
                   </div>
                 </div>
-                {renderDropdownTrigger("present", `${stats.presentDays} Days`)}
               </article>
               <article className={`app-attendance-stat-card${openSection === "leave" ? " is-open" : ""}`}>
                 <div className="app-attendance-stat-card-head">
-                  <span className="app-attendance-stat-card-title">Leave Days</span>
+                  {renderDropdownTrigger("leave", "Leave", stats.leaveDays)}
                   <button
                     type="button"
                     className="app-attendance-action-trigger"
@@ -186,11 +194,10 @@ export function DashboardLeftPanel({
                     {renderEntries(leaveEntries, "Leave")}
                   </div>
                 </div>
-                {renderDropdownTrigger("leave", `${stats.leaveDays} Days`)}
               </article>
               <article className={`app-attendance-stat-card${openSection === "wfh" ? " is-open" : ""}`}>
                 <div className="app-attendance-stat-card-head">
-                  <span className="app-attendance-stat-card-title">WFH Days</span>
+                  {renderDropdownTrigger("wfh", "Work from home", stats.wfhDays)}
                   <button
                     type="button"
                     className="app-attendance-action-trigger"
@@ -205,7 +212,6 @@ export function DashboardLeftPanel({
                     {renderEntries(wfhEntries, "WFH")}
                   </div>
                 </div>
-                {renderDropdownTrigger("wfh", `${stats.wfhDays} Days`)}
               </article>
             </section>
           </div>

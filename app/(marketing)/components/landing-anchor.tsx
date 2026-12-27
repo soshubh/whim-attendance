@@ -23,7 +23,7 @@ export function LandingAnchor({ href, ...props }: LandingAnchorProps) {
         }
         // Start subsequent Tab navigation here without undoing the header offset.
         target.focus({ preventScroll: true });
-        target.scrollIntoView({ block: "start", behavior: "instant" });
+        target.scrollIntoView({ block: "start", behavior: "auto" });
       }}
     />
   );

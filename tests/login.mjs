@@ -59,6 +59,7 @@ function load(path) {
   return out;
 }
 mocks["./rushdb"] = mocks["@/lib/rushdb"] = load("lib/rushdb.ts");
+mocks["@/lib/attendance-time"] = load("lib/attendance-time.ts");
 const session = (mocks["@/lib/session"] = load("lib/session.ts"));
 const { POST } = load("app/api/get-access/code/route.ts");
 const email = "tester@example.test";
@@ -155,4 +156,36 @@ test("attendance filters, writes and settings use JSON records", async () => {
   await logs().delete().eq("user_id", "user-a").eq("id", data.id);
   assert.equal(byLabel("Whim_attendance_logs").length, 0);
   await assert.rejects(logs().delete().returns(), /Missing filter/);
+});
+
+test("dashboard recovers from a throttled attendance read without losing records", async () => {
+  process.env.RUSHDB_API_KEY = "fake";
+  const now = new Date().toISOString();
+  await mocks["./rushdb"].database().from("attendance_logs")
+    .insert({ user_id: "burst", event_type: "WFH", event_time: now }).single();
+  let reads = 0;
+  const SDK = mocks["@rushdb/javascript-sdk"];
+  const Base = SDK.RushDB;
+  SDK.RushDB = class extends Base {
+    constructor() {
+      super();
+      const find = this.records.find;
+      this.records.find = async (query) => {
+        if (query.labels[0] === "Whim_attendance_logs" && ++reads === 1)
+          throw new Error("429 Request rate limit of 10/s reached for this workspace");
+        return find(query);
+      };
+    }
+  };
+  const original = mocks["@/lib/rushdb"];
+  try {
+    mocks["@/lib/rushdb"] = load("lib/rushdb.ts");
+    const snapshot = await load("lib/attendance-settings.ts").getAttendanceSnapshot("burst");
+    assert.equal(reads, 2);
+    assert.equal(snapshot.logs.length, 1);
+    assert.deepEqual(snapshot.settings.wfhDates, [{ date: mocks["@/lib/attendance-time"].attendanceDateKey(now) }]);
+  } finally {
+    SDK.RushDB = Base;
+    mocks["@/lib/rushdb"] = original;
+  }
 });

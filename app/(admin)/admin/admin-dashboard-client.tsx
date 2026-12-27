@@ -1,5 +1,6 @@
 "use client";
 
+import { Dropdown } from "@/app/components/dropdown";
 import { useEffect, useState } from "react";
 
 type AdminStats = {
@@ -574,7 +575,7 @@ export function AdminDashboardClient() {
                             </td>
                             <td>{row.email ?? "—"}</td>
                             <td>
-                              <select
+                              <Dropdown
                                 className="app-admin-select"
                                 value={row.role}
                                 disabled={isBusy || row.isCurrentUser}
@@ -587,7 +588,7 @@ export function AdminDashboardClient() {
                               >
                                 <option value="user">User</option>
                                 <option value="admin">Admin</option>
-                              </select>
+                              </Dropdown>
                             </td>
                             <td>{row.providers.length ? row.providers.join(", ") : "email"}</td>
                             <td>{formatJoined(row.joinedAt)}</td>

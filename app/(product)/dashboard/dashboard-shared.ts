@@ -21,7 +21,7 @@ export type CalendarBadge = {
   tone: CalendarBadgeTone;
 };
 
-export type DashboardPanelType = "settings" | "setup" | "activity";
+export type DashboardPanelType = "settings" | "activity";
 
 export type DashboardStatSummary = {
   presentDays: number;

@@ -265,12 +265,14 @@
 
 .app-admin-status-pill.is-success {
   background: #00b84416;
-  color: #00b843;
+  color: var(--foundation-color-text);
+  --status-color: var(--status-present);
 }
 
 .app-admin-status-pill.is-info {
   background: #0062ff12;
-  color: #0062ff;
+  color: var(--foundation-color-text);
+  --status-color: var(--status-remote);
 }
 
 .app-admin-status-pill.is-muted {
@@ -283,7 +285,9 @@
 }
 
 .app-admin-error {
-  color: #f87171;
+  color: var(--foundation-color-text);
+  border-left: 2px solid var(--status-departure);
+  padding-left: var(--foundation-space-8);
 }
 
 .app-admin-loading {

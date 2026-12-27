@@ -77,7 +77,7 @@ export async function findRecords(
 ) {
   const rows: Entry[] = [];
   for (;;) {
-    const page = await connection().records.find(
+    const readPage = () => connection().records.find(
       {
         labels: [label],
         where,
@@ -86,6 +86,19 @@ export async function findRecords(
       },
       tx,
     );
+    let page;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        page = await readPage();
+        break;
+      } catch (error) {
+        // RushDB enforces a per-second workspace quota. Never replay a write.
+        if (tx || attempt >= 2 || !(error instanceof Error) || !/^429\b/.test(error.message))
+          throw error;
+        const delay = 1000 * 2 ** attempt + randomInt(250);
+        await new Promise((resolve) => setTimeout(resolve, delay));
+      }
+    }
     for (const item of page.data)
       rows.push({ target: item.id, values: item.data });
     if (!page.data.length || rows.length >= page.total) return rows;

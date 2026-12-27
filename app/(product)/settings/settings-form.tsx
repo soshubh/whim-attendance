@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   AttendanceSettingsPayload,
   LeaveDateInput,
@@ -9,7 +9,6 @@ import type {
   RecurringLeaveWeek,
   WfhDateInput,
 } from "@/lib/attendance-settings";
-import { useTheme } from "@/components/ui/theme-provider";
 
 const WEEKDAY_OPTIONS = [
   { value: 0, label: "Sunday" },
@@ -42,8 +41,6 @@ export function SettingsForm({
   initialSettings = null,
   onSettingsSaved,
 }: SettingsFormProps = {}) {
-  const { theme, setTheme } = useTheme();
-  const isDark = theme === "dark";
   const hasSecondaryFooterAction = showBackLink || Boolean(logoutHref);
   const [loading, setLoading] = useState(!initialSettings);
   const [saving, setSaving] = useState(false);
@@ -72,12 +69,6 @@ export function SettingsForm({
       isMountedRef.current = false;
     };
   }, []);
-
-  useEffect(() => {
-    if (theme === "default") {
-      setTheme("light");
-    }
-  }, [setTheme, theme]);
 
   useEffect(() => {
     if (initialSettings) {
@@ -149,7 +140,7 @@ export function SettingsForm({
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(nextSettings),
+      body: JSON.stringify({ recurringRules: nextSettings.recurringRules }),
     });
 
     const payload = (await response.json().catch(() => ({}))) as {
@@ -267,46 +258,13 @@ export function SettingsForm({
     updateRecurringRule(weekday, nextWeeks as RecurringLeaveWeek[]);
   }
 
-  function handleRecurringWeekKeyDown(
-    event: KeyboardEvent<HTMLSpanElement>,
-    weekday: number,
-    ordinal: RecurringLeaveWeek,
-  ) {
-    if (event.key !== "Enter" && event.key !== " ") {
-      return;
-    }
-
-    event.preventDefault();
-    toggleRecurringWeek(weekday, ordinal);
-  }
-
   if (loading) {
     return <div className="app-empty-box">Loading settings…</div>;
   }
 
   return (
-    <div className="app-settings-form-shell">
+    <div className="app-settings-form-shell" aria-busy={saving}>
       {error ? <div className="app-error">{error}</div> : null}
-
-      <section className="app-settings-block">
-        <div className="app-settings-preference-row">
-          <div className="app-settings-preference-copy">
-            <h2 className="app-settings-section-title">Dark mode</h2>
-          </div>
-          <button
-            type="button"
-            className={`app-settings-switch${isDark ? " is-active" : ""}`}
-            onClick={() => setTheme(isDark ? "light" : "dark")}
-            role="switch"
-            aria-checked={isDark}
-            aria-label="Toggle dark mode"
-          >
-            <span className="app-settings-switch-track" aria-hidden="true">
-              <span className="app-settings-switch-thumb" />
-            </span>
-          </button>
-        </div>
-      </section>
 
       <section className="app-settings-block">
         <div className="app-settings-section-copy">
@@ -374,25 +332,18 @@ export function SettingsForm({
                 {rule ? (
                   <div className="app-settings-rule-options">
                     {WEEK_ORDINAL_OPTIONS.map((option) => (
-                      <span
+                      <button
+                        type="button"
                         key={option.value}
-                        className="app-week-pill"
+                        className="app-week-option"
                         onClick={() =>
                           toggleRecurringWeek(rule.weekday, option.value)
                         }
-                        onKeyDown={(event) =>
-                          handleRecurringWeekKeyDown(
-                            event,
-                            rule.weekday,
-                            option.value,
-                          )
-                        }
-                        role="button"
-                        tabIndex={0}
+                        aria-label={`${option.label} ${dayLabel}`}
                         aria-pressed={isOrdinalActive(rule, option.value)}
                       >
                         {option.label}
-                      </span>
+                      </button>
                     ))}
                   </div>
                 ) : null}

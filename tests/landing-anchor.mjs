@@ -39,7 +39,7 @@ test("landing links replace the fragment and scroll again without duplicate hist
         },
         scrollIntoView(options) {
           assert.equal(options.block, "start");
-          assert.equal(options.behavior, "instant");
+          assert.equal(options.behavior, "auto");
           scrolls.push(id);
         },
       };
@@ -116,18 +116,58 @@ test("landing destinations accept programmatic focus without extra Tab stops", a
   };
   const exports = {};
   const require = createRequire(import.meta.url);
-  runInNewContext(compiled.outputText, {
-    exports,
-    require(name) {
-      if (name === "react/jsx-runtime") return require(name);
-      if (name === "@/lib/rushdb") return { database: () => updates };
-      return { default: {} };
-    },
+  const platformModule = {};
+  const platformCode = ts.transpileModule(
+    readFileSync(new URL("../app/platforms.ts", import.meta.url), "utf8"),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS } },
+  );
+  runInNewContext(platformCode.outputText, {
+    exports: platformModule,
+    require: () => ({ default: require("../release.json") }),
   });
+  const playground = {};
+  const preview = ts.transpileModule(
+    readFileSync(
+      new URL("../app/(marketing)/playground.tsx", import.meta.url),
+      "utf8",
+    ),
+    {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        jsx: ts.JsxEmit.ReactJSX,
+        target: ts.ScriptTarget.ES2020,
+      },
+    },
+  );
+  const imports = (name) => {
+    if (name === "react/jsx-runtime") return require(name);
+    if (name === "react")
+      return {
+        Fragment: require("react").Fragment,
+        useState: (value) => [value, () => {}],
+        useEffect: () => {},
+        useRef: (current) => ({ current }),
+      };
+    if (name === "./playground") return playground;
+    if (name === "./color") return { contrast: () => "#fff" };
+    if (name === "../appearance")
+      return { defaultCanvas: "Black", fonts: [], useAppearance: () => ({}) };
+    if (name === "@/components/ui/theme-provider")
+      return { useTheme: () => ({}) };
+    if (name === "../platforms") return platformModule;
+    if (name === "@/lib/rushdb") return { database: () => updates };
+    return { default: {} };
+  };
+  runInNewContext(preview.outputText, {
+    exports: playground,
+    require: imports,
+  });
+  runInNewContext(compiled.outputText, { exports, require: imports });
   const elements = [];
   function visit(node) {
     if (Array.isArray(node)) return node.forEach(visit);
     if (!node?.props) return;
+    if (typeof node.type === "function") return visit(node.type(node.props));
     elements.push(node);
     visit(node.props.children);
   }
@@ -140,6 +180,7 @@ test("landing destinations accept programmatic focus without extra Tab stops", a
     "android",
     "iphone",
     "updates",
+    "faq",
   ]) {
     const index = elements.findIndex((node) => node.props.id === id);
     assert.equal(elements[index]?.props.tabIndex, -1, id);

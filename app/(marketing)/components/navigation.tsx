@@ -4,18 +4,31 @@ import { LandingAnchor } from "./landing-anchor";
 
 import logoImage from "@/public/brand/FBFLogo-OR.png";
 import wordmarkImage from "@/public/brand/wordmark/WordMark.svg";
-import { Button } from "@/components/ui/button";
 
-export function Navigation() {
+export function Navigation({
+  onLandingPage = false,
+  hasUpdates = false,
+}: {
+  onLandingPage?: boolean;
+  hasUpdates?: boolean;
+}) {
   return (
-    <header className="marketing-topbar">
-      <Brand />
-
-      <div className="marketing-topbar-actions">
-        <Button asChild variant="primary" className="marketing-topbar-cta">
-          <Link href="/get-access">Start free</Link>
-        </Button>
-      </div>
+    <header>
+      <Brand onLandingPage={onLandingPage} />
+      <nav aria-label="Main">
+        {onLandingPage ? (
+          <>
+            <LandingAnchor href="#how-it-works">How it works</LandingAnchor>
+            <LandingAnchor href="#product">Features</LandingAnchor>
+            <LandingAnchor href="#setup">Set up</LandingAnchor>
+            {hasUpdates && <LandingAnchor href="#updates">Updates</LandingAnchor>}
+            <LandingAnchor href="#faq">FAQ</LandingAnchor>
+          </>
+        ) : (
+          <Link href="/#setup">Set up</Link>
+        )}
+        <Link href="/get-access">Sign in</Link>
+      </nav>
     </header>
   );
 }

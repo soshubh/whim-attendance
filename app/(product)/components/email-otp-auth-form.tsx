@@ -2,57 +2,24 @@
 
 import { isAndroidClient } from "@/lib/attendance-platform";
 
-
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, type ReactNode, useEffect, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  ArrowReloadHorizontalIcon,
-  ArrowRight01Icon,
-  Edit02Icon,
-} from "@hugeicons/core-free-icons";
+import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { submitCode } from "@/lib/email-login";
 import { AuthFormShell } from "./auth-form-shell";
 
 const OTP_LENGTH = 6;
 const OTP_RESEND_COOLDOWN = 30;
 
-type LinkItem = {
-  href: string;
-  label: string;
-};
-
-type EmailOtpAuthFormProps = {
-  title: string;
-  description: string;
-  shouldCreateUser: boolean;
-  redirectPath: string;
-  flowLabel: string;
-  submitCtaMode?: "stacked" | "inline";
-  hideEmailSubmitButton?: boolean;
-  emailLabel?: string;
-  emailPlaceholder?: string;
-  sendLabel?: ReactNode;
-  verifyLabel?: ReactNode;
-  links: LinkItem[];
-  initialMessage?: string;
-};
-
 export function ArrowRightIcon() {
-  return <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2.2} className="size-5 shrink-0" />;
-}
-
-function ResendIcon({ className = "" }: { className?: string }) {
   return (
     <HugeiconsIcon
-      icon={ArrowReloadHorizontalIcon}
-      strokeWidth={2.1}
-      className={`size-5 shrink-0 ${className}`}
+      icon={ArrowRight01Icon}
+      strokeWidth={2.2}
+      className="size-5 shrink-0"
     />
   );
 }
@@ -169,20 +136,13 @@ function setupDestination() {
 }
 
 export function EmailOtpAuthForm({
-  title,
-  description,
-  shouldCreateUser,
-  redirectPath,
-  flowLabel,
-  submitCtaMode = "stacked",
-  hideEmailSubmitButton = false,
-  emailLabel = "",
-  emailPlaceholder = "Enter your email",
-  sendLabel = "Send code",
-  verifyLabel = "Verify code",
-  links,
-  initialMessage = "",
-}: EmailOtpAuthFormProps) {
+  initialMessage,
+}: {
+  initialMessage: string;
+}) {
+  const flowLabel = "sign-in";
+  const shouldCreateUser = true;
+  const redirectPath = "/attendance";
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [token, setToken] = useState("");
@@ -197,11 +157,6 @@ export function EmailOtpAuthForm({
 
   const isOtpStep = codeSentTo.length > 0;
   const isNameStep = needsName;
-  const hasEmailInput = email.trim().length > 0;
-  const hasOtpInput = token.trim().length > 0;
-  const hasNameInput = fullName.trim().length > 0;
-  const showInlineEmailSubmit = hasEmailInput && !submitting;
-
   useEffect(() => {
     if (resendCooldown <= 0) {
       return;
@@ -246,7 +201,13 @@ export function EmailOtpAuthForm({
 
     if (requestError) {
       setCodeSentTo("");
-      showAuthError(getRequestErrorMessage(requestError.message, shouldCreateUser, flowLabel));
+      showAuthError(
+        getRequestErrorMessage(
+          requestError.message,
+          shouldCreateUser,
+          flowLabel,
+        ),
+      );
       setSuccess("");
       setResendCooldown(0);
       setSubmitting(false);
@@ -290,7 +251,9 @@ export function EmailOtpAuthForm({
       if (stateResponse.status === 403) {
         await fetch("/logout");
       }
-      showAuthError(statePayload.error ?? "We could not continue your access flow.");
+      showAuthError(
+        statePayload.error ?? "We could not continue your access flow.",
+      );
       setVerifying(false);
       return;
     }
@@ -344,207 +307,94 @@ export function EmailOtpAuthForm({
     router.replace(setupDestination());
   }
 
+  const busy = submitting || verifying || savingName;
+  const step = isNameStep ? "name" : isOtpStep ? "code" : "email";
+  const title = isNameStep
+    ? "What’s your name?"
+    : isOtpStep
+      ? "Check your inbox"
+      : "Continue to WHIM";
+  const description = isNameStep
+    ? "Add your name to finish setting up your account."
+    : isOtpStep
+      ? success || `Enter the six-digit code we sent to ${codeSentTo}.`
+      : "Enter your email to sign in or create an account. We’ll send you a one-time code.";
   return (
     <AuthFormShell title={title} description={description}>
-      {initialMessage ? <div className="app-success">{initialMessage}</div> : null}
-      {success && !isOtpStep ? <div className="app-success">{success}</div> : null}
-
-      <div className="grid gap-[var(--foundation-space-20)]">
-        {!isOtpStep ? (
-          <>
-            <form className="grid gap-[var(--foundation-space-20)]" onSubmit={requestCode}>
-              <label className="grid gap-[var(--foundation-space-12)]">
-                {emailLabel ? (
-                  <span className="text-[length:var(--foundation-type-14)] font-medium text-[color:var(--foundation-neutral-700)]">
-                    {emailLabel}
-                  </span>
-                ) : null}
-                {submitCtaMode === "inline" && !hideEmailSubmitButton ? (
-                  <div className="relative overflow-hidden rounded-[var(--foundation-radius-full)] border border-[color:var(--foundation-stroke-neutral)] bg-[color:var(--foundation-neutral-100)]">
-                    <Input
-                      type="email"
-                      value={email}
-                      onChange={(event) => setEmail(event.target.value)}
-                      placeholder={emailPlaceholder}
-                      className={`min-h-[var(--foundation-space-60)] rounded-[var(--foundation-radius-full)] border-transparent bg-transparent px-[var(--foundation-space-20)] text-[length:var(--foundation-type-16)] shadow-none transition-[padding] duration-300 ease-out focus-visible:border-transparent focus-visible:ring-0 md:text-[length:var(--foundation-type-16)] ${
-                        showInlineEmailSubmit
-                          ? "pr-[calc(var(--foundation-space-60)+var(--foundation-space-20))]"
-                          : "pr-[var(--foundation-space-20)]"
-                      }`}
-                      required
-                    />
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      disabled={submitting}
-                      className={`absolute right-0 top-1/2 size-[var(--foundation-space-60)] rounded-[var(--foundation-radius-full)] border-[3px] border-white px-0 transition-all duration-300 ease-out ${
-                        showInlineEmailSubmit
-                          ? "-translate-y-1/2 scale-100 opacity-100"
-                          : "-translate-y-1/2 translate-x-[calc(var(--foundation-space-12)+4px)] scale-90 opacity-0 pointer-events-none"
-                      }`}
-                      aria-label={typeof sendLabel === "string" ? sendLabel : `Send ${flowLabel} code`}
-                    >
-                      <span className={submitting ? "animate-pulse" : ""}>{sendLabel}</span>
-                    </Button>
-                  </div>
-                ) : (
-                  <Input
-                    type="email"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    placeholder={emailPlaceholder}
-                    className="min-h-[56px] rounded-[var(--foundation-radius-16)] border-[color:var(--foundation-stroke-neutral)] bg-white/96 px-[var(--foundation-space-16)] text-[length:var(--foundation-type-16)] md:text-[length:var(--foundation-type-16)]"
-                    required
-                  />
-                )}
-              </label>
-
-              {!hideEmailSubmitButton && submitCtaMode !== "inline" ? (
-                <Button
-                  type="submit"
-                  variant="primary"
-                  width="full"
-                  disabled={submitting}
-                >
-                  {submitting ? "Sending code..." : sendLabel}
-                </Button>
-              ) : null}
-            </form>
-
-          </>
-        ) : isNameStep ? (
-          <form className="grid gap-[var(--foundation-space-20)]" onSubmit={saveName}>
-            <div className="grid gap-[var(--foundation-space-12)]">
-              <p className="text-[length:var(--foundation-type-14)] leading-[1.6] text-[color:var(--foundation-neutral-700)]">
-                Add your name once to finish access.
-              </p>
-              <div className="relative overflow-hidden rounded-[var(--foundation-radius-full)] border border-[color:var(--foundation-stroke-neutral)] bg-[color:var(--foundation-neutral-100)]">
-                <Input
-                  type="text"
-                  value={fullName}
-                  onChange={(event) => setFullName(event.target.value)}
-                  placeholder="Enter your full name"
-                  className={`min-h-[var(--foundation-space-60)] rounded-[var(--foundation-radius-full)] border-transparent bg-transparent px-[var(--foundation-space-20)] text-[length:var(--foundation-type-16)] shadow-none transition-[padding] duration-300 ease-out focus-visible:border-transparent focus-visible:ring-0 md:text-[length:var(--foundation-type-16)] ${
-                    hasNameInput
-                      ? "pr-[calc(var(--foundation-space-60)+var(--foundation-space-20))]"
-                      : "pr-[var(--foundation-space-20)]"
-                  }`}
-                  required
-                />
-                <Button
-                  type="submit"
-                  variant="primary"
-                  disabled={savingName}
-                  className={`absolute right-0 top-1/2 size-[var(--foundation-space-60)] rounded-[var(--foundation-radius-full)] border-[3px] border-white px-0 transition-all duration-300 ease-out ${
-                    hasNameInput
-                      ? "-translate-y-1/2 scale-100 opacity-100"
-                      : "-translate-y-1/2 translate-x-[calc(var(--foundation-space-12)+4px)] scale-90 opacity-0 pointer-events-none"
-                  }`}
-                  aria-label="Save your name"
-                >
-                  <span className={savingName ? "animate-pulse" : ""}>
-                    <ArrowRightIcon />
-                  </span>
-                </Button>
-              </div>
-            </div>
-          </form>
+      {initialMessage && !isOtpStep && <p role="status">{initialMessage}</p>}
+      <form
+        key={step}
+        onSubmit={isNameStep ? saveName : isOtpStep ? verifyCode : requestCode}
+      >
+        <label htmlFor="access-input">
+          {isNameStep
+            ? "Full name"
+            : isOtpStep
+              ? "Verification code"
+              : "Email address"}
+        </label>
+        {isNameStep ? (
+          <input
+            id="access-input"
+            autoFocus
+            autoComplete="name"
+            placeholder="Your full name"
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            required
+          />
+        ) : isOtpStep ? (
+          <input
+            id="access-input"
+            autoFocus
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            placeholder="6-digit code"
+            maxLength={OTP_LENGTH}
+            value={token}
+            onChange={(e) => setToken(normalizeOtpInput(e.target.value))}
+            required
+          />
         ) : (
-          <form className="grid gap-[var(--foundation-space-24)]" onSubmit={verifyCode}>
-            <div className="grid gap-[var(--foundation-space-12)]">
-              <div className="flex items-center gap-[var(--foundation-space-8)] text-[length:var(--foundation-type-16)] leading-[1.5] text-[color:var(--foundation-neutral-700)]">
-                <p>
-                  Enter the code sent to{" "}
-                  <span className="font-medium text-[color:var(--foundation-color-text)]">
-                    {codeSentTo}
-                  </span>
-                </p>
-                <button
-                  type="button"
-                  onClick={resetToEmailStep}
-                  disabled={verifying || submitting}
-                  className="inline-flex size-[var(--foundation-space-24)] shrink-0 items-center justify-center rounded-[var(--foundation-radius-full)] text-[color:var(--foundation-neutral-700)] transition-colors hover:text-[color:var(--foundation-color-text-inverse)] disabled:pointer-events-none disabled:opacity-50"
-                  aria-label="Edit email"
-                >
-                  <HugeiconsIcon icon={Edit02Icon} strokeWidth={2.1} className="size-4 shrink-0" />
-                </button>
-              </div>
-              <div className="relative overflow-hidden rounded-[var(--foundation-radius-full)] border border-[color:var(--foundation-stroke-neutral)] bg-[color:var(--foundation-neutral-100)]">
-                <Input
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  value={token}
-                  onChange={(event) => setToken(normalizeOtpInput(event.target.value))}
-                  placeholder="Enter 6-digit code"
-                  className={`min-h-[var(--foundation-space-60)] rounded-[var(--foundation-radius-full)] border-transparent bg-transparent px-[var(--foundation-space-20)] text-[length:var(--foundation-type-16)] shadow-none transition-[padding] duration-300 ease-out focus-visible:border-transparent focus-visible:ring-0 md:text-[length:var(--foundation-type-16)] ${
-                    hasOtpInput
-                      ? "pr-[calc((var(--foundation-space-60)*2)+var(--foundation-space-20))]"
-                      : "pr-[var(--foundation-space-20)]"
-                  }`}
-                  maxLength={OTP_LENGTH}
-                  required
-                />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => void requestCode()}
-                  disabled={submitting || verifying || resendCooldown > 0}
-                  className={`absolute top-1/2 size-[var(--foundation-space-60)] rounded-[var(--foundation-radius-full)] border-[3px] border-white px-0 transition-all duration-300 ease-out ${
-                    hasOtpInput
-                      ? "right-[var(--foundation-space-60)] -translate-y-1/2 scale-100 opacity-100"
-                      : "right-0 -translate-y-1/2 scale-100 opacity-100"
-                  }`}
-                  aria-label="Resend code"
-                >
-                  {resendCooldown > 0 ? (
-                    <span className="text-[length:var(--foundation-type-12)] font-medium tabular-nums text-[color:var(--foundation-neutral-700)]">
-                      {resendCooldown}s
-                    </span>
-                  ) : (
-                    <ResendIcon />
-                  )}
-                </Button>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  disabled={verifying || submitting}
-                  className={`absolute right-0 top-1/2 z-10 size-[var(--foundation-space-60)] rounded-[var(--foundation-radius-full)] border-[3px] border-white px-0 transition-all duration-300 ease-out ${
-                    hasOtpInput
-                      ? "-translate-y-1/2 scale-100 opacity-100"
-                      : "-translate-y-1/2 translate-x-full scale-90 opacity-0 pointer-events-none"
-                  }`}
-                  aria-label={typeof verifyLabel === "string" ? verifyLabel : `Verify ${flowLabel} code`}
-                >
-                  <span className={verifying ? "animate-pulse" : ""}>
-                    <ArrowRightIcon />
-                  </span>
-                </Button>
-              </div>
-            </div>
-          </form>
+          <input
+            id="access-input"
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
         )}
-      </div>
-
-      {links.length ? (
-        <div
-          className={`flex flex-wrap pt-1 ${
-            links.length === 2
-              ? "w-full items-center justify-between gap-[var(--foundation-space-16)]"
-              : "gap-[var(--foundation-space-16)]"
-          }`}
-        >
-          {links.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className="text-[length:var(--foundation-type-14)] text-[color:var(--foundation-neutral-700)] no-underline transition-colors hover:text-[color:var(--foundation-color-text-inverse)]"
+        <button type="submit" disabled={busy}>
+          {submitting
+            ? "Sending…"
+            : verifying
+              ? "Verifying…"
+              : savingName
+                ? "Saving…"
+                : isNameStep
+                  ? "Save and continue"
+                  : isOtpStep
+                    ? "Verify code"
+                    : "Send code"}
+          <ArrowRightIcon />
+        </button>
+        {isOtpStep && !isNameStep && (
+          <div>
+            <button type="button" disabled={busy} onClick={resetToEmailStep}>
+              Edit email
+            </button>
+            <button
+              type="button"
+              disabled={busy || resendCooldown > 0}
+              onClick={() => void requestCode()}
             >
-              {link.label}
-            </Link>
-          ))}
-        </div>
-      ) : null}
+              {resendCooldown ? `Resend in ${resendCooldown}s` : "Resend code"}
+            </button>
+          </div>
+        )}
+      </form>
     </AuthFormShell>
   );
 }

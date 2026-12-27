@@ -12,16 +12,6 @@ type AttendanceLogRow = {
   event_label: string | null;
 };
 
-type LeaveDateInput = {
-  date: string;
-  category: string;
-  label?: string;
-};
-
-type WfhDateInput = {
-  date: string;
-};
-
 type RecurringLeaveWeek = 1 | 2 | 3 | 4 | 5;
 
 type RecurringLeaveRuleInput = {
@@ -31,35 +21,11 @@ type RecurringLeaveRuleInput = {
 
 type SettingsBody = {
   recurringRules?: unknown[];
-  leaveDates?: unknown[];
-  wfhDates?: unknown[];
 };
 
 const AUTO_RECURRING_PREFIX = "AUTO_WEEKLY_OFF:RULE:";
 const RANGE_MONTHS_BACK = 24;
 const RANGE_MONTHS_FORWARD = 24;
-const LEAVE_CATEGORIES = [
-  "Weekly Off",
-  "Earned Leave",
-  "Casual Leave",
-  "Sick Leave",
-  "Compensatory Off",
-  "Public Holidays",
-  "Restricted Holidays",
-  "Loss of Pay (LOP)",
-] as const;
-
-function isValidDateString(value: string) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value);
-}
-
-function toDateKey(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
 function getRangeStart() {
   const now = new Date();
   return new Date(now.getFullYear(), now.getMonth() - RANGE_MONTHS_BACK, 1);
@@ -67,10 +33,6 @@ function getRangeStart() {
 
 function getRangeEnd(start: Date) {
   return new Date(start.getFullYear(), start.getMonth() + RANGE_MONTHS_BACK + RANGE_MONTHS_FORWARD + 1, 1);
-}
-
-function getWeekdayOccurrenceInMonth(date: Date) {
-  return Math.floor((date.getDate() - 1) / 7) + 1;
 }
 
 function normalizeRecurringRules(value: unknown[]) {
@@ -112,52 +74,6 @@ function normalizeRecurringRules(value: unknown[]) {
       (rule, index, rules) =>
         index === rules.findIndex((candidate) => candidate.weekday === rule.weekday),
     );
-}
-
-function normalizeLeaveDates(value: unknown[]) {
-  const seen = new Set<string>();
-
-  return value
-    .filter((item): item is LeaveDateInput => {
-      if (!item || typeof item !== "object") return false;
-      const record = item as Record<string, unknown>;
-      return (
-        typeof record.date === "string" &&
-        isValidDateString(record.date) &&
-        typeof record.category === "string" &&
-        LEAVE_CATEGORIES.includes(record.category as (typeof LEAVE_CATEGORIES)[number]) &&
-        (typeof record.label === "string" || typeof record.label === "undefined")
-      );
-    })
-    .map((item) => ({
-      date: item.date,
-      category: item.category,
-      label: item.label?.trim() ?? "",
-    }))
-    .filter((item) => {
-      if (seen.has(item.date)) return false;
-      seen.add(item.date);
-      return true;
-    })
-    .sort((left, right) => left.date.localeCompare(right.date));
-}
-
-function normalizeWfhDates(value: unknown[]) {
-  const seen = new Set<string>();
-
-  return value
-    .filter((item): item is WfhDateInput => {
-      if (!item || typeof item !== "object") return false;
-      const record = item as Record<string, unknown>;
-      return typeof record.date === "string" && isValidDateString(record.date);
-    })
-    .map((item) => ({ date: item.date }))
-    .filter((item) => {
-      if (seen.has(item.date)) return false;
-      seen.add(item.date);
-      return true;
-    })
-    .sort((left, right) => left.date.localeCompare(right.date));
 }
 
 function isRecurringLabel(label: string | null) {
@@ -202,24 +118,11 @@ export async function POST(request: Request) {
 
   const body = (await request.json().catch(() => null)) as SettingsBody | null;
 
-  if (!body) {
+  if (!Array.isArray(body?.recurringRules)) {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
 
-  const recurringRules = Array.isArray(body.recurringRules)
-    ? normalizeRecurringRules(body.recurringRules)
-    : [];
-  const leaveDates = Array.isArray(body.leaveDates) ? normalizeLeaveDates(body.leaveDates) : [];
-  const wfhDates = Array.isArray(body.wfhDates) ? normalizeWfhDates(body.wfhDates) : [];
-
-  const overlap = leaveDates.find((leave) => wfhDates.some((wfh) => wfh.date === leave.date));
-  if (overlap) {
-    return NextResponse.json(
-      { error: `Leave and WFH cannot use the same date (${overlap.date}).` },
-      { status: 400 },
-    );
-  }
-
+  const recurringRules = normalizeRecurringRules(body.recurringRules);
   const admin = database();
   const rangeStart = getRangeStart();
   const rangeEnd = getRangeEnd(rangeStart);
@@ -244,12 +147,6 @@ export async function POST(request: Request) {
         row.leave_category === "Weekly Off" &&
         (isRecurringLabel(row.event_label) || !row.event_label),
     ) ?? [];
-  const explicitLeaveRows =
-    existingRows?.filter(
-      (row) => row.event_type === "LEAVE" && !isRecurringLabel(row.event_label),
-    ) ?? [];
-  const explicitWfhRows = existingRows?.filter((row) => row.event_type === "WFH") ?? [];
-
   if (recurringLeaveRows.length > 0) {
     const { error } = await admin
       .from("attendance_logs")
@@ -263,102 +160,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
   }
-
-  const explicitLeaveByDate = new Map(
-    explicitLeaveRows.map((row) => [
-      row.event_time.slice(0, 10),
-      row,
-    ]),
-  );
-  const explicitWfhByDate = new Map(
-    explicitWfhRows.map((row) => [
-      row.event_time.slice(0, 10),
-      row,
-    ]),
-  );
-
-  const nextLeaveDateKeys = new Set(leaveDates.map((item) => item.date));
-  const nextWfhDateKeys = new Set(wfhDates.map((item) => item.date));
-
-  const leaveRowsToDelete = explicitLeaveRows.filter(
-    (row) => !nextLeaveDateKeys.has(row.event_time.slice(0, 10)),
-  );
-  const wfhRowsToDelete = explicitWfhRows.filter(
-    (row) => !nextWfhDateKeys.has(row.event_time.slice(0, 10)),
-  );
-
-  if (leaveRowsToDelete.length > 0) {
-    const { error } = await admin
-      .from("attendance_logs")
-      .delete().eq("user_id", userId)
-      .in(
-        "id",
-        leaveRowsToDelete.map((row) => row.id),
-      );
-
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-  }
-
-  if (wfhRowsToDelete.length > 0) {
-    const { error } = await admin
-      .from("attendance_logs")
-      .delete().eq("user_id", userId)
-      .in(
-        "id",
-        wfhRowsToDelete.map((row) => row.id),
-      );
-
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-  }
-
-  const leaveRowsToInsert = leaveDates.filter((item) => !explicitLeaveByDate.has(item.date));
-  const leaveRowsToUpdate = leaveDates.filter((item) => {
-    const existing = explicitLeaveByDate.get(item.date);
-    return (
-      existing &&
-      (existing.leave_category !== item.category || (existing.event_label || "") !== item.label)
-    );
-  });
-
-  const wfhRowsToInsert = wfhDates.filter((item) => !explicitWfhByDate.has(item.date));
-
-  await Promise.all(
-    leaveRowsToInsert.map((item) =>
-      admin.from("attendance_logs").insert({
-        user_id: userId,
-        event_type: "LEAVE",
-        event_time: `${item.date}T00:00:00`,
-        leave_category: item.category,
-        event_label: item.label || null,
-      }),
-    ),
-  );
-
-  await Promise.all(
-    leaveRowsToUpdate.map((item) =>
-      admin
-        .from("attendance_logs")
-        .update({
-          leave_category: item.category,
-          event_label: item.label || null,
-        })
-        .eq("user_id", userId).eq("id", explicitLeaveByDate.get(item.date)!.id),
-    ),
-  );
-
-  await Promise.all(
-    wfhRowsToInsert.map((item) =>
-      admin.from("attendance_logs").insert({
-        user_id: userId,
-        event_type: "WFH",
-        event_time: `${item.date}T00:00:00`,
-      }),
-    ),
-  );
 
   const { error: officeSettingsError } = await admin.from("office_settings").upsert(
     {

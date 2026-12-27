@@ -1,5 +1,3 @@
-import type { ReactNode } from "react";
-
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon, Logout03Icon, Settings02Icon } from "@hugeicons/core-free-icons";
 
@@ -9,14 +7,8 @@ type DashboardTopPanelProps = {
   identityName: string;
   email: string | null;
   userInitial: string;
-  activePanel: "settings" | "setup" | "activity" | null;
-  isMobileViewport: boolean;
-  mobileExpandedPanel: "settings" | "setup" | null;
-  isMobileExpandedOpen: boolean;
-  mobileExpandedContent?: ReactNode;
-  onToggleSetup: () => void;
+  activePanel: "settings" | "activity" | null;
   onToggleSettings: () => void;
-  setupIcon: ReactNode;
 };
 
 export function DashboardTopPanel({
@@ -26,17 +18,11 @@ export function DashboardTopPanel({
   email,
   userInitial,
   activePanel,
-  isMobileViewport,
-  mobileExpandedPanel,
-  isMobileExpandedOpen,
-  mobileExpandedContent,
-  onToggleSetup,
   onToggleSettings,
-  setupIcon,
 }: DashboardTopPanelProps) {
   return (
     <section
-      className={`app-dashboard-identity-panel${mobileExpandedPanel ? " has-mobile-panel" : ""}${mobileExpandedPanel && isMobileExpandedOpen ? " is-mobile-panel-open" : ""}`}
+      className="app-dashboard-identity-panel"
     >
       <div className="app-dashboard-identity-main">
         <div className="app-dashboard-identity-copy">
@@ -47,31 +33,16 @@ export function DashboardTopPanel({
         </div>
 
         <div className="app-dashboard-identity-actions">
-          {setupIcon ? (
-            <button
-              type="button"
-              className="app-dashboard-settings-trigger"
-              aria-label={isMobileViewport && activePanel === "setup" ? "Close setup panel" : "Open setup panel"}
-              title={isMobileViewport && activePanel === "setup" ? "Close setup panel" : "Open setup panel"}
-              aria-pressed={activePanel === "setup"}
-              onClick={onToggleSetup}
-            >
-              {isMobileViewport && activePanel === "setup" ? (
-                <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} className="size-5" />
-              ) : (
-                setupIcon
-              )}
-            </button>
-          ) : null}
           <button
             type="button"
             className="app-dashboard-settings-trigger"
-            aria-label={isMobileViewport && activePanel === "settings" ? "Close settings" : "Open settings"}
+            aria-label="Calendar settings"
+            title="Calendar settings"
             aria-pressed={activePanel === "settings"}
             onClick={onToggleSettings}
           >
             <HugeiconsIcon
-              icon={isMobileViewport && activePanel === "settings" ? Cancel01Icon : Settings02Icon}
+              icon={activePanel === "settings" ? Cancel01Icon : Settings02Icon}
               strokeWidth={2}
               className="size-5"
             />
@@ -80,7 +51,8 @@ export function DashboardTopPanel({
             <button
               type="button"
               className="app-dashboard-profile-badge"
-              aria-label="Open account menu"
+              aria-label="User profile"
+              title="User profile"
             >
               {userInitial}
             </button>
@@ -98,11 +70,6 @@ export function DashboardTopPanel({
         </div>
       </div>
 
-      {mobileExpandedPanel ? (
-        <div className={`app-dashboard-mobile-panel${isMobileExpandedOpen ? " is-open" : ""}`}>
-          <div className="app-dashboard-mobile-panel-inner">{mobileExpandedContent}</div>
-        </div>
-      ) : null}
     </section>
   );
 }

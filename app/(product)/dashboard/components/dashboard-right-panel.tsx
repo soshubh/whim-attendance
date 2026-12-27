@@ -1,10 +1,10 @@
+import { RecordDialog } from "./record-dialog";
+import { Dropdown } from "@/app/components/dropdown";
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 
 import { SettingsForm } from "@/app/(product)/settings/settings-form";
-import { SetupPanelContent } from "@/app/(product)/setup/setup-panel-content";
 import type { AttendanceSettingsPayload } from "@/lib/attendance-settings";
 
 import type {
@@ -21,8 +21,6 @@ type DashboardRightPanelProps = {
   selectedDateDetail: SelectedDateDetail | null;
   selectedDateKey: string | null;
   settingsState: AttendanceSettingsPayload;
-  arrivalUrl: string;
-  leaveUrl: string;
   deletingEntryId: number | null;
   deleteEntryError: string;
   onClose: () => void;
@@ -82,8 +80,6 @@ export function DashboardRightPanel({
   selectedDateDetail,
   selectedDateKey,
   settingsState,
-  arrivalUrl,
-  leaveUrl,
   deletingEntryId,
   deleteEntryError,
   onClose,
@@ -92,7 +88,6 @@ export function DashboardRightPanel({
   onAddEntry,
   onSettingsSaved,
 }: DashboardRightPanelProps) {
-  const [hasMounted, setHasMounted] = useState(false);
   const [pendingDeleteEntry, setPendingDeleteEntry] = useState<SelectedDateDetail["entries"][number] | null>(
     null,
   );
@@ -105,10 +100,6 @@ export function DashboardRightPanel({
   const [isAddingRecord, setIsAddingRecord] = useState(false);
 
   useEffect(() => {
-    setHasMounted(true);
-  }, []);
-
-  useEffect(() => {
     setPendingDeleteEntry(null);
     setIsAddRecordOpen(false);
     setAddRecordType("IN");
@@ -118,28 +109,12 @@ export function DashboardRightPanel({
     setAddRecordError("");
   }, [activePanel, selectedDateDetail?.label]);
 
-  useEffect(() => {
-    if (!isAddRecordOpen) {
-      return undefined;
-    }
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setIsAddRecordOpen(false);
-        setAddRecordError("");
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isAddRecordOpen]);
+  function dismissRecordDialog() {
+    if (isAddingRecord || deletingEntryId != null) return;
+    setPendingDeleteEntry(null);
+    setIsAddRecordOpen(false);
+    setAddRecordError("");
+  }
 
   async function confirmDeleteEntry() {
     if (!pendingDeleteEntry) {
@@ -188,21 +163,20 @@ export function DashboardRightPanel({
   return (
     <aside
       className={`app-attendance-right-panel${isOpen ? " is-open" : ""}`}
+      inert={!isOpen}
       role="region"
       aria-label={
         activePanel === "settings"
           ? "Settings panel"
-          : activePanel === "setup"
-            ? "Setup panel"
-            : "Activity panel"
+          : "Activity panel"
       }
     >
-      <DashboardSurfaceCard as="div" variant="panel" className="app-attendance-right-panel-card">
+      <DashboardSurfaceCard key={activePanel} as="div" variant="panel" className="app-attendance-right-panel-card">
         {activePanel === "settings" ? (
           <>
             <div className="app-attendance-right-panel-header">
               <div className="app-attendance-right-panel-copy">
-                <h2 className="app-settings-panel-title">Settings</h2>
+                <h2 className="app-settings-panel-title">Calendar settings</h2>
               </div>
               <button
                 type="button"
@@ -214,7 +188,7 @@ export function DashboardRightPanel({
               </button>
             </div>
 
-            <div className={`app-attendance-right-panel-body${pendingDeleteEntry ? " is-locked" : ""}`}>
+            <div className="app-attendance-right-panel-body">
               <SettingsForm
                 showBackLink={false}
                 initialSettings={settingsState}
@@ -240,7 +214,7 @@ export function DashboardRightPanel({
               </button>
             </div>
 
-            <div className="app-attendance-right-panel-body">
+            <div className="app-attendance-right-panel-body app-attendance-activity-body">
               <section className="app-attendance-add-record-card">
                 <button
                   type="button"
@@ -261,7 +235,7 @@ export function DashboardRightPanel({
 
               {selectedDateDetail.entries.length ? (
                 <div
-                  className={`app-attendance-sidebar-detail-list${pendingDeleteEntry ? " is-locked" : ""}`}
+                  className="app-attendance-sidebar-detail-list"
                 >
                   {selectedDateDetail.entries.map((entry) => (
                     <article
@@ -297,108 +271,51 @@ export function DashboardRightPanel({
                 </div>
               )}
             </div>
-          </>
-        ) : null}
-
-        {activePanel === "setup" ? (
-          <>
-            <div className="app-attendance-right-panel-header">
-              <div className="app-attendance-right-panel-copy">
-                <h2 className="app-settings-panel-title">Setup</h2>
-              </div>
-              <button
-                type="button"
-                className="app-dashboard-modal-close app-attendance-right-panel-close"
-                aria-label="Close setup"
-                onClick={onClose}
-              >
-                <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} className="size-5" />
-              </button>
-            </div>
-
-            <div className="app-attendance-right-panel-body">
-              <SetupPanelContent
-                arrivalUrl={arrivalUrl}
-                leaveUrl={leaveUrl}
-                showIntro={false}
-                showActions={false}
-              />
-            </div>
-          </>
-        ) : null}
-      </DashboardSurfaceCard>
-      {hasMounted && pendingDeleteEntry
-        ? createPortal(
-            <div className="app-dashboard-modal-backdrop">
-              <div className="app-attendance-right-panel-confirm-card">
-                <div className="app-attendance-right-panel-confirm-copy">
-                  <strong>
-                    Delete this entry? ({selectedDateDetail?.label ?? selectedDateKey})
-                  </strong>
-                  <span>
-                    {pendingDeleteEntry.title}
-                    {pendingDeleteEntry.value
-                      ? ` at ${pendingDeleteEntry.value}`
-                      : pendingDeleteEntry.tone === "present-in" ||
-                          pendingDeleteEntry.tone === "present-out"
-                        ? ` at ${pendingDeleteEntry.meta}`
-                        : ""}
-                    {" "}will be removed.
-                  </span>
-                  {deleteEntryError ? (
-                    <span className="app-attendance-right-panel-confirm-error">{deleteEntryError}</span>
-                  ) : null}
-                </div>
-                <div className="app-attendance-right-panel-confirm-actions">
-                  <button
-                    type="button"
-                    className="app-button app-button-secondary app-button-compact"
-                    onClick={() => setPendingDeleteEntry(null)}
-                    disabled={deletingEntryId === pendingDeleteEntry.id}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="app-button app-button-primary app-button-compact"
-                    onClick={confirmDeleteEntry}
-                    disabled={deletingEntryId === pendingDeleteEntry.id}
-                  >
-                    {deletingEntryId === pendingDeleteEntry.id ? "Deleting..." : "Delete"}
-                  </button>
-                </div>
-              </div>
-            </div>,
-            document.body,
-          )
-        : null}
-      {hasMounted && isAddRecordOpen
-        ? createPortal(
-            <div className="app-dashboard-modal-backdrop">
-              <div className="app-attendance-right-panel-confirm-card app-attendance-add-record-dialog">
-                <div className="app-attendance-add-record-dialog-head">
+            <RecordDialog
+              open={Boolean(isAddRecordOpen || pendingDeleteEntry)}
+              onDismiss={dismissRecordDialog}
+              titleId="record-title"
+              descriptionId="record-date"
+            >
+              <p id="record-date" className="app-eyebrow">{selectedDateDetail.label}</p>
+              {pendingDeleteEntry ? (
+                <section className="app-attendance-right-panel-confirm-card">
                   <div className="app-attendance-right-panel-confirm-copy">
-                    <strong>
-                      Add new record ({selectedDateDetail?.label ?? selectedDateKey})
-                    </strong>
+                    <strong id="record-title">Delete this entry?</strong>
+                    <span>
+                      {pendingDeleteEntry.title} · {pendingDeleteEntry.value || pendingDeleteEntry.meta}
+                    </span>
+                    {deleteEntryError && (
+                      <span role="alert" className="app-attendance-right-panel-confirm-error">
+                        {deleteEntryError}
+                      </span>
+                    )}
                   </div>
-                  <button
-                    type="button"
-                    className="app-dashboard-modal-close"
-                    aria-label="Close add record"
-                    onClick={() => {
-                      setIsAddRecordOpen(false);
-                      setAddRecordError("");
-                    }}
-                  >
-                    <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} className="size-5" />
-                  </button>
-                </div>
-
+                  <div className="app-attendance-right-panel-confirm-actions">
+                    <button
+                      type="button"
+                      className="app-button app-button-secondary app-button-compact"
+                      onClick={dismissRecordDialog}
+                      disabled={deletingEntryId === pendingDeleteEntry.id}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      className="app-button app-button-primary app-button-compact"
+                      onClick={confirmDeleteEntry}
+                      disabled={deletingEntryId === pendingDeleteEntry.id}
+                    >
+                      {deletingEntryId === pendingDeleteEntry.id ? "Deleting..." : "Delete"}
+                    </button>
+                  </div>
+                </section>
+              ) : isAddRecordOpen ? (
                 <div className="app-attendance-add-record-form">
+                  <h3 id="record-title" className="app-attendance-add-record-trigger-label">Add new record</h3>
                   <label className="app-field">
                     <span>Record type</span>
-                    <select
+                    <Dropdown
                       className="app-input"
                       value={addRecordType}
                       onChange={(event) => {
@@ -422,7 +339,7 @@ export function DashboardRightPanel({
                           {type.label}
                         </option>
                       ))}
-                    </select>
+                    </Dropdown>
                   </label>
 
                   {addRecordType === "IN" || addRecordType === "OUT" ? (
@@ -442,7 +359,7 @@ export function DashboardRightPanel({
                     <>
                       <label className="app-field">
                         <span>Leave type</span>
-                        <select
+                        <Dropdown
                           className="app-input"
                           value={addRecordLeaveCategory}
                           onChange={(event) =>
@@ -457,7 +374,7 @@ export function DashboardRightPanel({
                               {category}
                             </option>
                           ))}
-                        </select>
+                        </Dropdown>
                       </label>
 
                       <label className="app-field">
@@ -482,7 +399,7 @@ export function DashboardRightPanel({
                     <button
                       type="button"
                       className="app-button app-button-secondary app-button-compact"
-                      onClick={() => setIsAddRecordOpen(false)}
+                      onClick={dismissRecordDialog}
                       disabled={isAddingRecord}
                     >
                       Cancel
@@ -497,11 +414,12 @@ export function DashboardRightPanel({
                     </button>
                   </div>
                 </div>
-              </div>
-            </div>,
-            document.body,
-          )
-        : null}
+              ) : null}
+            </RecordDialog>
+          </>
+        ) : null}
+
+      </DashboardSurfaceCard>
     </aside>
   );
 }

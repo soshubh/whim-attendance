@@ -1,0 +1,31 @@
+.field {
+  position: relative;
+  display: inline-grid;
+  min-width: 0;
+}
+
+.field > select:not([multiple]) {
+  appearance: none;
+  padding-inline-end: var(--foundation-space-40);
+}
+
+.field > select:focus-visible {
+  border-color: currentColor;
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+.field > svg {
+  position: absolute;
+  inset-inline-end: var(--foundation-space-16);
+  top: 50%;
+  transform: translateY(-50%);
+  width: var(--foundation-space-16);
+  height: var(--foundation-space-16);
+  color: var(--foundation-color-text);
+  pointer-events: none;
+}
+
+.field > select:disabled + svg {
+  opacity: 0.6;
+}
