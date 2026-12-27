@@ -47,3 +47,9 @@ yarn-error.log*
 next-env.d.ts
 
 !public/WHIM-Attendance-1.5.apk
+!public/WHIM-Attendance-1.11.apk
+!public/WHIM-Attendance-1.12.apk
+!public/WHIM-Attendance-1.13.apk
+!public/WHIM-Attendance-1.14.apk
+!public/WHIM-Attendance-1.15.apk
+!public/WHIM-Attendance-1.16.apk

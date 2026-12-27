@@ -38,6 +38,8 @@ export type DashboardListEntry = {
 export type CalendarCell = {
   dateKey: string;
   dayNumber: number;
+  duration?: string;
+  planned?: boolean;
   inCurrentMonth: boolean;
   isToday: boolean;
   hasPresent: boolean;
@@ -48,6 +50,7 @@ export type CalendarCell = {
 };
 
 export type SelectedDateEntry = {
+  reason?: string;
   id: number;
   tone: CalendarBadgeTone;
   title: string;

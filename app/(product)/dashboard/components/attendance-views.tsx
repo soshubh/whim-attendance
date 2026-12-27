@@ -3,27 +3,21 @@ import { useState } from "react";
 import { Dropdown } from "@/app/components/dropdown";
 import type { CalendarCell } from "../dashboard-shared";
 
-const ranges = ["Month", "Week", "Day", "Year"] as const;
-export type CalendarRange = typeof ranges[number];
+export type CalendarRange = "Month" | "Week" | "Day" | "Year";
 
-export function ViewControls({ range, activity, onRange, onActivity }: {
-  range: CalendarRange;
+export function ViewControls({ activity, onActivity }: {
   activity: boolean;
-  onRange: (range: CalendarRange) => void;
   onActivity: (activity: boolean) => void;
 }) {
   return (
     <div className="attendance-views" role="group" aria-label="Attendance view">
-      <Dropdown aria-label="Calendar range" value={range}
-        onChange={event => onRange(event.target.value as CalendarRange)}>
-        {ranges.map(value => <option key={value}>{value}</option>)}
-      </Dropdown>
-      <button type="button" title="Calendar" aria-label="Calendar" aria-pressed={!activity}
+      <button type="button" title="Calendar" aria-pressed={!activity}
         onClick={() => onActivity(false)}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <rect x="3" y="5" width="18" height="16" rx="2" />
           <path d="M7 3v4m10-4v4M3 10h18M7 14h2m3 0h2m-7 3h2" />
         </svg>
+        Calendar
       </button>
       <button type="button" title="Activity list" aria-pressed={activity}
         onClick={() => onActivity(true)}>

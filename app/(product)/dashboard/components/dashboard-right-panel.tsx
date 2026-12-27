@@ -18,6 +18,11 @@ import { DashboardSurfaceCard } from "./dashboard-surface-card";
 type DashboardRightPanelProps = {
   activePanel: DashboardPanelType | null;
   isOpen: boolean;
+  phone: boolean;
+  pinned: boolean;
+  duration?: string;
+  shortDate?: string;
+  onQuickAction: (type: "leave" | "wfh") => void;
   selectedDateDetail: SelectedDateDetail | null;
   selectedDateKey: string | null;
   settingsState: AttendanceSettingsPayload;
@@ -77,6 +82,11 @@ function AddIcon() {
 export function DashboardRightPanel({
   activePanel,
   isOpen,
+  phone,
+  pinned,
+  duration,
+  shortDate,
+  onQuickAction,
   selectedDateDetail,
   selectedDateKey,
   settingsState,
@@ -97,6 +107,8 @@ export function DashboardRightPanel({
   const [addRecordLeaveCategory, setAddRecordLeaveCategory] = useState<(typeof LEAVE_CATEGORIES)[number]>("Casual Leave");
   const [addRecordLabel, setAddRecordLabel] = useState("");
   const [addRecordError, setAddRecordError] = useState("");
+  const missedEntry = pinned || phone;
+  const checkingIn = addRecordType === "IN";
   const [isAddingRecord, setIsAddingRecord] = useState(false);
 
   useEffect(() => {
@@ -133,6 +145,10 @@ export function DashboardRightPanel({
       return;
     }
 
+    if ((checkingIn || addRecordType === "OUT") && !addRecordTime) {
+      setAddRecordError("Choose a time.");
+      return;
+    }
     setIsAddingRecord(true);
     setAddRecordError("");
 
@@ -141,7 +157,7 @@ export function DashboardRightPanel({
         type: addRecordType,
         time: addRecordType === "IN" || addRecordType === "OUT" ? addRecordTime : undefined,
         leaveCategory: addRecordType === "LEAVE" ? addRecordLeaveCategory : undefined,
-        label: addRecordType === "LEAVE" ? addRecordLabel : undefined,
+        label: missedEntry || addRecordType === "LEAVE" ? addRecordLabel.trim() : undefined,
       });
 
       setIsAddRecordOpen(false);
@@ -200,26 +216,41 @@ export function DashboardRightPanel({
 
         {activePanel === "activity" && selectedDateDetail ? (
           <>
-            <div className="app-attendance-right-panel-header">
+            {!pinned && <div className="app-attendance-right-panel-header">
               <div className="app-attendance-right-panel-copy">
                 <h2 className="app-settings-panel-title">{selectedDateDetail.label}</h2>
               </div>
               <button
                 type="button"
                 className="app-dashboard-modal-close app-attendance-right-panel-close"
+                hidden={pinned}
                 aria-label="Close activity"
                 onClick={onCloseActivity}
               >
                 <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} className="size-5" />
               </button>
-            </div>
+            </div>}
 
             <div className="app-attendance-right-panel-body app-attendance-activity-body">
+              {pinned && <div className="selected-day-heading">
+                <h3>{shortDate ?? selectedDateDetail.label}
+                  {selectedDateDetail.entries.some(entry => entry.tone === "weekoff") && <small>Off day</small>}
+                </h3>
+                {duration && <><strong>{duration}</strong><span>At the office</span></>}
+              </div>}
+              {phone && duration && <strong>{duration} at the office</strong>}
               <section className="app-attendance-add-record-card">
+                {(pinned || phone) && <>
+                  <button className="app-button app-button-secondary" onClick={() => onQuickAction("leave")}>{pinned ? "Mark leave" : "Mark as leave"}</button>
+                  <button className="app-button app-button-secondary" onClick={() => onQuickAction("wfh")}>{pinned ? "Mark WFH" : "Mark as work from home"}</button>
+                </>}
                 <button
                   type="button"
                   className="app-attendance-add-record-trigger"
                   onClick={() => {
+                    setAddRecordType("IN");
+                    setAddRecordTime("09:00");
+                    setAddRecordLabel("");
                     setIsAddRecordOpen(true);
                     setAddRecordError("");
                   }}
@@ -228,7 +259,7 @@ export function DashboardRightPanel({
                     <AddIcon />
                   </span>
                   <span className="app-attendance-add-record-trigger-label">
-                    Add new record
+                    {pinned || phone ? "Add a missed entry" : "Add new record"}
                   </span>
                 </button>
               </section>
@@ -262,6 +293,7 @@ export function DashboardRightPanel({
                           </button>
                         ) : null}
                       </div>
+                      {entry.reason && <small className="entry-reason">{entry.reason}</small>}
                     </article>
                   ))}
                 </div>
@@ -277,7 +309,7 @@ export function DashboardRightPanel({
               titleId="record-title"
               descriptionId="record-date"
             >
-              <p id="record-date" className="app-eyebrow">{selectedDateDetail.label}</p>
+              {(pendingDeleteEntry || !missedEntry) && <p id="record-date" className="app-eyebrow">{selectedDateDetail.label}</p>}
               {pendingDeleteEntry ? (
                 <section className="app-attendance-right-panel-confirm-card">
                   <div className="app-attendance-right-panel-confirm-copy">
@@ -312,6 +344,29 @@ export function DashboardRightPanel({
                 </section>
               ) : isAddRecordOpen ? (
                 <div className="app-attendance-add-record-form">
+                  {missedEntry ? <>
+                    <header className="missed-entry-heading">
+                      <h3 id="record-title">Add a missed entry</h3>
+                      <p id="record-date">{selectedDateKey && new Intl.DateTimeFormat("en-GB", {
+                        dateStyle: "full", timeZone: "UTC",
+                      }).format(new Date(selectedDateKey + "T00:00:00Z"))}</p>
+                    </header>
+                    <div className="app-attendance-add-record-types" role="group" aria-label="Entry type">
+                      {(["IN", "OUT"] as const).map(type => (
+                        <button key={type} type="button" className="app-attendance-add-record-type"
+                          data-type={type} aria-pressed={addRecordType === type} disabled={isAddingRecord}
+                          onClick={() => {
+                            if (type === addRecordType) return;
+                            setAddRecordType(type);
+                            setAddRecordError("");
+                            setAddRecordTime(time => time === (checkingIn ? "09:00" : "17:00")
+                              ? type === "IN" ? "09:00" : "17:00" : time);
+                          }}>
+                          {type === "IN" ? "Check-in" : "Check-out"}
+                        </button>
+                      ))}
+                    </div>
+                  </> : <>
                   <h3 id="record-title" className="app-attendance-add-record-trigger-label">Add new record</h3>
                   <label className="app-field">
                     <span>Record type</span>
@@ -342,6 +397,7 @@ export function DashboardRightPanel({
                     </Dropdown>
                   </label>
 
+                  </>}
                   {addRecordType === "IN" || addRecordType === "OUT" ? (
                     <label className="app-field">
                       <span>Time</span>
@@ -354,6 +410,14 @@ export function DashboardRightPanel({
                       />
                     </label>
                   ) : null}
+
+                  {missedEntry && <label className="app-field">
+                    <span>Reason (optional)</span>
+                    <input className="app-input" type="text" value={addRecordLabel}
+                      placeholder={checkingIn ? "Forgot to check in this morning" : "Forgot to check out for lunch"}
+                      onChange={event => setAddRecordLabel(event.target.value)}
+                      disabled={isAddingRecord} />
+                  </label>}
 
                   {addRecordType === "LEAVE" ? (
                     <>
@@ -392,7 +456,7 @@ export function DashboardRightPanel({
                   ) : null}
 
                   {addRecordError ? (
-                    <div className="app-attendance-add-record-error">{addRecordError}</div>
+                    <div className="app-attendance-add-record-error" role="alert">{addRecordError}</div>
                   ) : null}
 
                   <div className="app-attendance-add-record-actions">
@@ -410,7 +474,7 @@ export function DashboardRightPanel({
                       onClick={handleAddRecordSubmit}
                       disabled={isAddingRecord}
                     >
-                      {isAddingRecord ? "Saving..." : "Save"}
+                      {isAddingRecord ? "Saving…" : missedEntry ? checkingIn ? "Add check-in" : "Add check-out" : "Save"}
                     </button>
                   </div>
                 </div>

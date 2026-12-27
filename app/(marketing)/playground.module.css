@@ -9,6 +9,9 @@ html:has(.page, .canvas)::-webkit-scrollbar {
 }
 
 .canvas {
+  --brand-header-height: 80px;
+  --brand-copy-size: var(--foundation-type-14, 14px);
+  --brand-copy-leading: 1.4;
   --pad: clamp(20px, 2.5vw, 32px);
   --rule: 1px solid color-mix(in srgb, var(--ink) var(--edge), transparent);
   --muted: color-mix(in srgb, var(--ink) 82%, var(--paper));
@@ -73,7 +76,7 @@ html:has(.page, .canvas)::-webkit-scrollbar {
 .grid footer {
   grid-column: 1/-1;
   padding-inline: var(--pad);
-  min-height: 80px;
+  min-height: var(--brand-header-height);
 }
 .header {
   position: relative;
@@ -85,7 +88,8 @@ html:has(.page, .canvas)::-webkit-scrollbar {
   border-radius: 4px;
 }
 .header a {
-  line-height: 1.4;
+  font-size: var(--brand-copy-size);
+  line-height: var(--brand-copy-leading);
   font-weight: 500;
 }
 .header span span {
@@ -1168,5 +1172,78 @@ html:has(.page, .canvas)::-webkit-scrollbar {
   }
   .workspace[data-view="attendance"] :global(.app-attendance-month-nav) {
     padding-right: 52px;
+  }
+}
+
+.legal {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  overflow-wrap: anywhere;
+}
+
+.legal > div + div {
+  border-inline-start: var(--rule);
+}
+
+.legal header,
+.legal section {
+  padding: var(--pad);
+}
+
+.legal header {
+  position: sticky;
+  top: 0;
+}
+
+.legal h1 {
+  margin: 0;
+  font-size: clamp(32px, 3vw, 44px);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
+.legal h2 {
+  margin: 0;
+}
+
+.legal p {
+  margin: var(--foundation-space-16) 0 0;
+  color: var(--muted);
+  font-size: var(--foundation-type-16);
+  line-height: 1.7;
+}
+
+.legal small {
+  display: block;
+  margin-top: var(--pad);
+  color: var(--muted);
+  font-size: var(--foundation-type-12);
+}
+
+.legal section + section {
+  border-top: var(--rule);
+}
+
+.legal a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+@media (max-width: 720px) {
+  .legal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .legal > div + div {
+    border-inline-start: 0;
+    border-top: var(--rule);
+  }
+
+  .legal header {
+    position: static;
   }
 }

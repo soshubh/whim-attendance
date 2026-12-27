@@ -68,16 +68,8 @@ final class OfficeMap extends Dialog {
             }
         };
         address.setThreshold(1);
-        address.addTextChangedListener(new android.text.TextWatcher() {
-            public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
-            public void onTextChanged(CharSequence s,int start,int before,int count) {}
-            public void afterTextChanged(android.text.Editable text) {
-                cancelSearch();
-                update(map.getZoomLevelDouble()>=15);
-                if (!address.isPerformingCompletion() && text.toString().trim().length()>=3)
-                    address.postDelayed(lookup,500);
-            }
-        });
+        address.setTextColor(INK);
+        address.setHintTextColor(MUTED);
         address.setHint("Office address or area");
         address.setSingleLine(true);
         address.setTextSize(16);
@@ -141,6 +133,18 @@ final class OfficeMap extends Dialog {
         map.addMapListener(new MapListener(){
             public boolean onZoom(ZoomEvent event){ update(event.getZoomLevel()>=15);return false; }
             public boolean onScroll(ScrollEvent event){ return false; }
+        });
+        // setSingleLine can synchronously dispatch text changes. Install the
+        // listener only once map, hint and save are all initialized.
+        address.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
+            public void onTextChanged(CharSequence s,int start,int before,int count) {}
+            public void afterTextChanged(android.text.Editable text) {
+                cancelSearch();
+                update(map.getZoomLevelDouble()>=15);
+                if (!address.isPerformingCompletion() && text.toString().trim().length()>=3)
+                    address.postDelayed(lookup,500);
+            }
         });
         update(saved);
         setContentView(root);

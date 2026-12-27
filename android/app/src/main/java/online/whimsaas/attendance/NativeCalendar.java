@@ -33,7 +33,11 @@ final class NativeCalendar {
     NativeCalendar(MainActivity parent){
         a=parent; view=a.column(0); feed=new DesignFeed(this); palette(new JSONObject());
     }
-    void close(){feed.close();generation++;io.shutdownNow();}
+    final ExecutorService preferences=Executors.newSingleThreadExecutor();
+    boolean authenticated, settingsReady, refreshing, failed;
+    String loadedPeriod="";
+    int preferenceRequest;
+    void close(){view.removeCallbacks(tick);feed.close();generation++;io.shutdownNow();preferences.shutdownNow();}
     interface Work { JSONObject run() throws Exception; }
     interface Done { void accept(JSONObject value) throws Exception; }
     void run(Work task,Done done){
@@ -48,10 +52,11 @@ final class NativeCalendar {
             }catch(Exception e){
                 a.runOnUiThread(()->{
                     if(a.isDestroyed()||id!=generation)return;
+                    if(posting){posting=false;render();}
                     if(e instanceof Account.SignedOut){a.expired();return;}
                     a.message(e instanceof JSONException?"Update the WHIM server and try again.":String.valueOf(e.getMessage()));
-                    if(!ready && !Account.cookie().isEmpty()){
-                        clear();title(view,"Unable to load WHIM");action(view,"Retry",this::start);action(view,"Sign out",this::logout);
+                    if(refreshing || !ready && !Account.cookie().isEmpty()){
+                        refreshing=false;failed=true;render();
                     }
                 });
             }
@@ -64,7 +69,7 @@ final class NativeCalendar {
         io.execute(()->{try{Account.send("/logout","GET",null,session);}catch(Exception ignored){}});
         a.expired();
     }
-    void clear(){view.removeAllViews();view.setPadding(0,0,0,0);}
+    void clear(){view.setEnabled(true);view.removeAllViews();view.setPadding(0,0,0,0);}
     int dp(int n){return a.dp(n);}
     LinearLayout row(LinearLayout parent,int height){
         LinearLayout r=a.column(0);r.setOrientation(LinearLayout.HORIZONTAL);r.setGravity(Gravity.CENTER_VERTICAL);
@@ -176,33 +181,56 @@ final class NativeCalendar {
         });
     }
     void start(){
+        if(authenticated && !Account.cookie().isEmpty()){
+            if(!refreshing)load();
+            return;
+        }
+        generation++;preferenceRequest++;
+        authenticated=settingsReady=refreshing=failed=false;
+        loadedPeriod="";rules=new JSONArray();
         ready=false;clear();a.nav.setVisibility(View.GONE);
         if(Account.cookie().isEmpty()){
-            filter="All";activity=false;range="Month";focus=LocalDate.now(zone);
+            filter="All";today=true;activity=false;range="Month";focus=LocalDate.now(zone);
             days.clear();name="";palette(new JSONObject());login(Account.pendingEmail(),false);return;
         }
-        title(view,"Loading attendance…");
+        render();
+
         run(()->get("get-access/state"),state->{
             if("name".equals(state.optString("next"))){login("",true);return;}
-            if("admin".equals(state.optString("next"))){title(view,"Use your attendance account");action(view,"Sign out",this::logout);return;}
+            if("admin".equals(state.optString("next"))){clear();title(view,"Use your attendance account");action(view,"Sign out",this::logout);return;}
             name=state.optString("fullName","WHIM");
+            authenticated=true;
+            a.nav.setVisibility(View.GONE);
             a.connect();
             sync();
         });
     }
-    void resume(){if(ready)sync();}
+    void resume(){if(authenticated && !refreshing)sync();}
     void sync(){
-        run(()->{
-            JSONObject result=get("settings/attendance");
-            try{result.put("appearanceState",get("appearance"));}catch(Account.SignedOut expired){throw expired;}
-            catch(Exception unavailable){result.put("syncFailure",true);}
-            return result;
-        },result->{
-            rules=result.getJSONArray("recurringRules");
-            if(result.has("appearanceState"))palette(result.getJSONObject("appearanceState"));
-            if(result.optBoolean("syncFailure"))a.message("Appearance sync unavailable. Using the current theme.");
-            a.nav.setVisibility(View.VISIBLE);
-            if(view.getVisibility()==View.VISIBLE){a.tabs(false);load();}
+        if(!authenticated){start();return;}
+        load();
+        int request=++preferenceRequest;
+        String session=Account.cookie();
+        preferences.execute(()->{
+            for(String path:new String[]{"appearance","settings/attendance"}){
+                try{
+                    JSONObject result=Account.send("/api/"+path,"GET",null,session);
+                    a.runOnUiThread(()->{
+                        if(a.isDestroyed() || request!=preferenceRequest || !session.equals(Account.cookie()))return;
+                        if(path.equals("appearance"))palette(result);
+                        else if(result.optJSONArray("recurringRules")!=null){
+                            rules=result.optJSONArray("recurringRules");settingsReady=true;
+                        }
+                        if(view.getVisibility()==View.VISIBLE){a.tabs(false);render();}
+                    });
+                }catch(Exception error){
+                    a.runOnUiThread(()->{
+                        if(a.isDestroyed() || request!=preferenceRequest || !session.equals(Account.cookie()))return;
+                        if(error instanceof Account.SignedOut)a.expired();
+                        else a.message("Could not refresh "+(path.equals("appearance")?"appearance":"weekly settings"));
+                    });
+                }
+            }
         });
     }
     void updateDesign(JSONObject next){
@@ -246,8 +274,15 @@ final class NativeCalendar {
     }
     LocalDate week(){return focus.minusDays(focus.getDayOfWeek().getValue()%7);}
     void load(){
-        LocalDate start=range.equals("Week")?week():focus.withDayOfMonth(1);
-        LocalDate end=range.equals("Week")?start.plusDays(6):start;
+        if(today)focus=LocalDate.now(zone);
+        LocalDate start=today?focus.minusDays(6):range.equals("Week")?week():focus.withDayOfMonth(1);
+        LocalDate end=today?focus:range.equals("Week")?start.plusDays(6):start;
+        String period=YearMonth.from(start)+"/"+YearMonth.from(end);
+        if(!period.equals(loadedPeriod)){ready=false;days.clear();}
+        failed=false;
+        refreshing=authenticated;
+        render();
+        if(!authenticated)return;
         run(()->{
             JSONObject data=get("attendance?month="+YearMonth.from(start));
             if(!YearMonth.from(start).equals(YearMonth.from(end))){
@@ -263,7 +298,7 @@ final class NativeCalendar {
                 LocalDate date=Instant.parse(log.getString("event_time")).atZone(zone).toLocalDate();
                 days.computeIfAbsent(date,k->new ArrayList<>()).add(log);
             }
-            ready=true;render();
+            loadedPeriod=period;refreshing=false;ready=true;render();
         });
     }
     boolean off(LocalDate d){
@@ -307,53 +342,200 @@ final class NativeCalendar {
         LinearLayout body=a.column(0);scroll.addView(body);
         parent.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));return body;
     }
+    boolean today=true,posting;
+    final int orange=0xffff640a;
+    final Runnable tick=this::refreshClock;
+    void refreshClock(){if(today&&authenticated&&view.isShown()){if(!focus.equals(LocalDate.now(zone))&&!posting)load();else render();}}
+    class Hours {
+        int total, since=-1;
+        List<int[]> spans=new ArrayList<>();
+        Hours(LocalDate date){
+            int now=LocalTime.now(zone).toSecondOfDay()/60;
+            boolean live=date.equals(LocalDate.now(zone));
+            List<JSONObject> logs=records(date);
+            logs.removeIf(o->!o.has("event_time")||!(type(o).equals("IN")||type(o).equals("OUT")));
+            logs.sort(Comparator.comparing(o->Instant.parse(o.optString("event_time"))));
+            for(JSONObject log:logs){
+                int m=Instant.parse(log.optString("event_time")).atZone(zone).toLocalTime().toSecondOfDay()/60;
+                if(live&&m>now)continue;
+                if(type(log).equals("IN")){if(since<0)since=m;}
+                else if(since>=0){spans.add(new int[]{since,m});total+=m-since;since=-1;}
+            }
+            if(live&&since>=0){spans.add(new int[]{since,now});total+=now-since;}
+        }
+        String shortTime(){return String.format(Locale.US,"%d:%02d",total/60,total%60);}
+    }
+    void account(){
+        choose("Settings",new String[]{"Office setup","Weekly offs","Appearance","Refresh","Sign out"},s->{
+            switch(s){
+                case "Office setup":a.openOffice();break;
+                case "Weekly offs":if(settingsReady)settings();else sync();break;
+                case "Appearance":appearance();break;
+                case "Refresh":sync();break;
+                default:logout();
+            }
+        });
+    }
+    void monthCounts(LinearLayout parent){
+        LinearLayout totals=row(parent,52);
+        if(!layout.optBoolean("showSummary",true))totals.setVisibility(View.GONE);
+        LocalDate currentDate=LocalDate.now(zone);
+        String[] titles={"Present","Leave","Work from home"};
+        for(int i=0;i<3;i++){
+            int count=0;
+            for(LocalDate d:days.keySet()){
+                if(!YearMonth.from(d).equals(YearMonth.from(focus)))continue;
+                if(YearMonth.from(focus).equals(YearMonth.from(currentDate)) && d.isAfter(currentDate))continue;
+                for(JSONObject l:days.get(d)){
+                    String t=type(l);
+                    if(i==0&&(t.equals("IN")||t.equals("OUT"))||i==1&&t.equals("LEAVE")&&!"Weekly Off".equals(l.optString("leave_category"))||i==2&&t.equals("WFH")){
+                        count++;break;
+                    }
+                }
+            }
+            TextView stat=label(totals,titles[i]+"\n"+(ready?count+(count==1?" day":" days"):"…"),11,0,null);
+            stat.setSingleLine(false);stat.setGravity(Gravity.CENTER);stat.setBackground(a.surface(PAPER,radius));
+            android.text.SpannableString text=new android.text.SpannableString(stat.getText());
+            text.setSpan(new android.text.style.RelativeSizeSpan(1.35f),titles[i].length()+1,text.length(),33);
+            stat.setText(text);
+        }
+    }
+    String clockLabel(int minute){
+        return LocalTime.ofSecondOfDay(minute*60L).format(DateTimeFormatter.ofPattern("h:mm a",Locale.US));
+    }
+    void todayView(){
+        LocalDate date=LocalDate.now(zone);
+        Hours h=new Hours(date);
+        boolean active=h.since>=0;
+        LinearLayout body=scroll(view);
+        body.setPadding(dp(gap),dp(gap),dp(gap),0);
+        int minutes=0, starts=0, ends=0, completed=0;
+        for(LocalDate d=date.withDayOfMonth(1);!d.isAfter(date);d=d.plusDays(1)){
+            Hours work=d.equals(date)?h:new Hours(d);
+            minutes+=work.total;
+            if(work.total>0 && work.since<0){
+                starts+=work.spans.get(0)[0];
+                ends+=work.spans.get(work.spans.size()-1)[1];
+                completed++;
+            }
+        }
+        a.text(body,"Hours worked · "+format(date,"MMMM yyyy"),14,false);
+        a.text(body,ready?minutes/60+"h "+minutes%60+"m":"…",40,true);
+        body.addView(new Space(a),1,dp(gap));
+        if(ready)a.text(body,h.spans.isEmpty()?"No check-in yet":"In "+clockLabel(h.spans.get(0)[0])+
+            (active?"   Now ":"   Out ")+clockLabel(h.spans.get(h.spans.size()-1)[1]),14,false);
+        int start=completed==0?0:Math.round((float)starts/completed);
+        int end=completed==0?0:Math.round((float)ends/completed);
+        if(completed>0)a.text(body,"Your average day, "+clockLabel(start)+" – "+clockLabel(end),12,false);
+        boolean extended=(completed>0 && (start<360||end>1320)) || h.spans.stream().anyMatch(pair->pair[0]<360||pair[1]>1320);
+        View track=new View(a){
+            protected void onDraw(Canvas c){
+                Paint paint=new Paint();
+                paint.setColor(a.edge);
+                for(int x=0;x<getWidth();x+=dp(10))c.drawRect(x,0,x+dp(1),getHeight(),paint);
+                paint.setColor(orange);
+                float scale=getWidth()/(extended?1440f:960f);
+                int offset=extended?0:360;
+                if(end>start){
+                    Paint guide=new Paint(Paint.ANTI_ALIAS_FLAG);
+                    guide.setStyle(Paint.Style.STROKE);
+                    guide.setStrokeWidth(dp(1));
+                    guide.setColor(MUTED);
+                    guide.setPathEffect(new DashPathEffect(new float[]{dp(3),dp(3)},0));
+                    c.drawRoundRect((start-offset)*scale,dp(4),(end-offset)*scale,getHeight()-dp(4),dp(radius),dp(radius),guide);
+                }
+                for(int[] span:h.spans)c.drawRoundRect((span[0]-offset)*scale,dp(8),(span[1]-offset)*scale,getHeight()-dp(8),dp(radius),dp(radius),paint);
+            }
+        };
+        body.addView(new Space(a),1,dp(gap));body.addView(track,-1,dp(38));
+        LinearLayout ticks=row(body,28);
+        for(String t:(extended?"12am 6am 12pm 6pm 12am":"6am 10am 2pm 6pm 10pm").split(" "))label(ticks,t,10,0,null);
+        body.addView(new Space(a),1,dp(gap));
+        monthCounts(body);
+        body.addView(new Space(a),1,dp(gap));
+        a.text(body,"LAST 7 DAYS",11,false);
+        LinearLayout chart=row(body,140);
+        for(int i=6;i>=0;i--){
+            LocalDate d=date.minusDays(i);
+            Hours day=new Hours(d);
+            LinearLayout col=a.column(4);col.setGravity(Gravity.BOTTOM);
+            chart.addView(col,new LinearLayout.LayoutParams(0,-1,1));
+            label(row(col,24),day.total>0?day.shortTime():"",10,0,null);
+            View bar=new View(a);
+            List<JSONObject> entries=records(d);
+            bar.setBackgroundColor(day.total>0?(i==0?orange:0xff419c50):entries.isEmpty()?a.edge:color(entries.get(0)));
+            col.addView(bar,-1,dp(Math.max(3,Math.min(80,day.total/9))));
+            label(row(col,24),format(d,"EEE"),11,0,null);
+        }
+        LinearLayout actions=a.column(gap);view.addView(actions,-1,-2);
+        Button punch=a.button(posting?"Saving…":active?"Check out":"Check in",true,v->{
+            if(posting)return;
+            posting=true;v.setEnabled(false);
+            run(()->Account.request("/api/attendance","POST",new JSONObject().put("eventType",active?"OUT":"IN")
+                .put("eventTime",Instant.now().toString())),r->{posting=false;load();});
+        });
+        punch.setEnabled(ready&&!posting&&!refreshing);
+        actions.addView(punch,-1,dp(54));
+        view.postDelayed(tick,60000);
+    }
     void render(){
+        view.removeCallbacks(tick);
         clear();
         LinearLayout header=a.column(gap);view.addView(header,-1,-2);
         LinearLayout nav=row(header,field);
-        label(nav,"Today",14,60,()->{focus=LocalDate.now(zone);load();});
-        label(nav,"‹",22,34,()->move(-1));
-        String period=range.equals("Week")?format(week(),"d MMM")+" – "+format(week().plusDays(6),"d MMM"):
-            format(focus,range.equals("Year")?"yyyy":range.equals("Day")?"d MMM yyyy":"MMMM yyyy");
-        label(nav,period,15,0,null);
-        label(nav,"›",22,34,()->move(1));
-        label(nav,"☷",21,40,this::appearance).setContentDescription("Appearance");
-        header.addView(new Space(a),1,dp(8));
-        LinearLayout tools=row(header,field);
-        label(tools,range+"     ▾",14,0,()->choose("Calendar view",new String[]{"Month","Week","Day","Year"},s->{
-            range=s;if(s.equals("Year"))activity=false;load();
-        }));
-        label(tools,"Calendar",13,86,()->{activity=false;render();}).setAlpha(activity?.6f:1f);
-        label(tools,"Activity",13,80,()->{activity=true;if(range.equals("Year"))range="Month";render();}).setAlpha(activity?1f:.6f);
-        if(range.equals("Year"))year();
+        ImageView icon=new ImageView(a);icon.setImageResource(R.drawable.whim);nav.addView(icon,dp(34),dp(34));
+        String period=format(focus,range.equals("Year")?"yyyy":range.equals("Day")?"d MMM yyyy":"MMMM yyyy");
+        if(!today)label(nav,"‹",22,32,()->move(-1));
+        TextView heading=label(nav,today?"Hi, "+name.split(" ")[0]+"\n"+format(LocalDate.now(zone),"EEEE, d MMMM"):activity?"Activity\n"+period:period,15,0,null);
+        heading.setSingleLine(false);heading.setGravity(Gravity.CENTER_VERTICAL);heading.setPadding(dp(10),0,0,0);
+        if(!today){
+            label(nav,"›",22,32,()->move(1));
+        }
+        label(nav,"☷",21,40,this::account).setContentDescription("Settings and account");
+        if(!today&&!activity&&range.equals("Month"))label(row(header,22),"Tap a day for details",11,0,null).setTextColor(MUTED);
+        if(today)todayView();
+        else if(activity)agenda();
+        else if(range.equals("Year"))year();
         else{
-            LinearLayout totals=row(header,52);
-            if(!layout.optBoolean("showSummary",true))totals.setVisibility(View.GONE);
-            String[] titles={"DAYS PRESENT","LEAVE DAYS","WFH DAYS"};
-            for(int i=0;i<3;i++){
-                int count=0;
-                for(LocalDate d:days.keySet()){
-                    if(!YearMonth.from(d).equals(YearMonth.from(focus)))continue;
-                    for(JSONObject l:days.get(d)){
-                        String t=type(l);
-                        if(i==0&&(t.equals("IN")||t.equals("OUT"))||i==1&&t.equals("LEAVE")&&!"Weekly Off".equals(l.optString("leave_category"))||i==2&&t.equals("WFH")){
-                            count++;break;
-                        }
-                    }
-                }
-                TextView stat=label(totals,titles[i]+"\n"+count,11,0,null);
-                stat.setSingleLine(false);stat.setGravity(Gravity.CENTER);stat.setBackground(a.surface(PAPER,radius));
-                android.text.SpannableString text=new android.text.SpannableString(stat.getText());
-                text.setSpan(new android.text.style.RelativeSizeSpan(1.7f),titles[i].length()+1,text.length(),33);
-                stat.setText(text);
-            }
+            monthCounts(header);
             if(activity||!range.equals("Month"))agenda();else month();
         }
-        LinearLayout footer=row(view,48);
-        label(footer,"Welcome, "+name.split(" ")[0]+".",16,0,()->choose(name,new String[]{"Appearance","Refresh","Sign out"},s->{
-            if(s.equals("Sign out"))logout();else if(s.equals("Refresh"))sync();else appearance();
-        }));
-        label(footer,"⚙",20,48,this::settings).setContentDescription("Calendar settings");
+        if(failed)label(row(view,36),ready?"Refresh failed · Retry":"Couldn’t load records · Retry",13,0,this::sync);
+        else if(refreshing || !authenticated){
+            ProgressBar bar=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);
+            bar.setIndeterminate(true);
+            bar.setContentDescription("Refreshing records");
+            view.addView(bar,-1,dp(4));
+        }
+        LinearLayout tabs=row(view,62);
+        for(String tab:new String[]{"Today","Calendar","Activity"}){
+            boolean chosen=today?tab.equals("Today"):activity?tab.equals("Activity"):tab.equals("Calendar");
+            TextView item=label(tabs,tab,14,0,()->{
+                if(posting)return;
+                today=tab.equals("Today");activity=tab.equals("Activity");range="Month";
+                if(today)focus=LocalDate.now(zone);
+                load();
+            });
+            item.setBackgroundColor(PAPER);item.setTextColor(chosen?orange:MUTED);
+            item.setSelected(chosen);
+            item.setGravity(Gravity.CENTER);
+            item.setCompoundDrawablePadding(dp(4));
+            Bitmap glyph=Bitmap.createBitmap(dp(20),dp(20),Bitmap.Config.ARGB_8888);
+            Canvas canvas=new Canvas(glyph);
+            canvas.scale(dp(20)/20f,dp(20)/20f);
+            Paint stroke=new Paint(Paint.ANTI_ALIAS_FLAG);
+            stroke.setColor(chosen?INK:MUTED);stroke.setStyle(Paint.Style.STROKE);stroke.setStrokeWidth(1.4f);
+            if(tab.equals("Today")){
+                canvas.drawCircle(10,10,8,stroke);canvas.drawLines(new float[]{10,5,10,10,10,10,14,12},stroke);
+            }else if(tab.equals("Calendar")){
+                canvas.drawRect(2,4,18,18,stroke);canvas.drawLines(new float[]{2,8,18,8,6,2,6,6,14,2,14,6},stroke);
+            }else for(int y=5;y<16;y+=5){canvas.drawLine(2,y,4,y,stroke);canvas.drawLine(7,y,18,y,stroke);}
+            item.setCompoundDrawablesWithIntrinsicBounds(null,new BitmapDrawable(a.getResources(),glyph),null,null);
+            if(chosen){
+                GradientDrawable mark=new GradientDrawable();mark.setColor(orange);mark.setSize(dp(90),dp(2));
+                item.setForeground(mark);item.setForegroundGravity(Gravity.TOP|Gravity.FILL_HORIZONTAL);
+            }
+        }
     }
     void month(){
         LinearLayout weekdays=row(view,30);
@@ -374,28 +556,42 @@ final class NativeCalendar {
                 line.addView(cell,new LinearLayout.LayoutParams(0,-1,1));
                 boolean current=d.getMonth()==focus.getMonth();
                 TextView number=label(row(cell,16),String.valueOf(d.getDayOfMonth()),layout.optInt("dateSize",12),0,null);
-                number.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+                number.setGravity(Gravity.CENTER);
                 if(!current){number.setAlpha(.35f);continue;}
-                if(d.equals(LocalDate.now(zone))){number.setBackgroundColor(INK);number.setTextColor(PAPER);}
+                if(d.equals(LocalDate.now(zone)))number.setTextColor(orange);
+                if(!ready){
+                    cell.setEnabled(false);
+                    if(failed)continue;
+                    View placeholder=new View(a);
+                    placeholder.setBackground(a.surface(a.edge,radius));
+                    cell.addView(placeholder,-1,dp(chip));
+                    continue;
+                }
                 List<JSONObject> list=records(d);
+                if(list.stream().anyMatch(o->caption(o,false).equals("Weekly Off"))){
+                    int side=dp(12);
+                    Bitmap stripes=Bitmap.createBitmap(side,side,Bitmap.Config.ARGB_8888);
+                    Canvas canvas=new Canvas(stripes);Paint pen=new Paint();
+                    pen.setColor((INK&0xffffff)|0x11000000);pen.setStrokeWidth(dp(4));
+                    for(int x=0;x<=2*side;x+=side)canvas.drawLine(x,0,x-side,side,pen);
+                    BitmapDrawable tile=new BitmapDrawable(a.getResources(),stripes);
+                    tile.setTileModeXY(Shader.TileMode.REPEAT,Shader.TileMode.REPEAT);
+                    cell.setBackground(new LayerDrawable(new Drawable[]{a.surface(PAPER,0),tile}));
+                    list.removeIf(o->caption(o,false).equals("Weekly Off"));
+                    cell.setContentDescription(format(d,"d MMMM")+" Weekly off");
+                }
                 if(list.isEmpty())continue;
-                cell.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
-                    if(b-t==ob-ot)return;
-                    int limit=Math.max(1,(b-t-dp(36+chip))/dp(chip+2));
-                    cell.post(()->{
-                        cell.removeViews(1,cell.getChildCount()-1);
-                        for(int k=0;k<Math.min(limit,list.size());k++){
-                            JSONObject log=list.get(k);int c=color(log);
-                            TextView badge=label(row(cell,chip),caption(log,true),layout.optInt("chipSize",9),0,null);
-                            badge.setContentDescription(caption(log,false));
-                            badge.setBackgroundColor((c&0xffffff)|0x30000000);
-                            if(type(log).equals("IN")||type(log).equals("OUT"))badge.setTextColor(c);
-                        }
-                        if(list.size()>limit)label(row(cell,chip),"+"+(list.size()-limit),10,0,null).setBackgroundColor(a.edge);
-                    });
-                });
+                Hours h=new Hours(d);
+                if(!d.isAfter(LocalDate.now(zone)) && h.total>0)label(row(cell,18),h.shortTime(),10,0,null);
+                cell.setGravity(Gravity.CENTER_HORIZONTAL);
+                cell.addView(new Space(a),new LinearLayout.LayoutParams(1,0,1));
+                View marker=new View(a);marker.setBackgroundColor(color(list.get(0)));
+                cell.addView(marker,dp(22),dp(4));cell.addView(new Space(a),1,dp(4));
+                cell.setContentDescription(format(d,"d MMMM")+" "+caption(list.get(0),false));
             }
         }
+        LinearLayout legend=row(view,40);
+        for(String key:new String[]{"Office","Leave","Home","Weekly off"})label(legend,key,11,0,null).setTextColor(new int[]{0xff419c50,0xffdba400,0xff528aff,MUTED}[legend.getChildCount()-1]);
     }
     void year(){
         LinearLayout body=scroll(view);
@@ -418,24 +614,43 @@ final class NativeCalendar {
             }
         }
     }
+    boolean needsReview(LocalDate d){
+        if(d.isAfter(LocalDate.now(zone)))return false;
+        int in=0,out=0;boolean leave=false,home=false;
+        for(JSONObject o:records(d)){
+            switch(type(o)){
+                case "IN":in++;break;
+                case "OUT":out++;break;
+                case "LEAVE":leave=!"Weekly Off".equals(o.optString("leave_category"))||leave;break;
+                case "WFH":home=true;break;
+            }
+        }
+        return out>in||in>out+(d.equals(LocalDate.now(zone))?1:0)||leave&&(home||in+out>0||off(d));
+    }
     void agenda(){
         if(activity){
             LinearLayout tools=row(view,field);
-            label(tools,filter+"  ▾",13,0,()->choose("Filter",new String[]{"All","Check-in","Check-out","Leave","Work from home","Weekly Off"},s->{filter=s;render();}));
+            label(tools,filter+"  ▾",13,0,()->choose("Filter",new String[]{"All","Check-in","Check-out","Leave","Work from home","Weekly Off","Needs review"},s->{filter=s;render();}));
             label(tools,oldest?"Oldest first":"Newest first",13,0,()->{oldest=!oldest;render();});
         }
         LinearLayout body=scroll(view);
+        if(!ready)return;
         int count=range.equals("Day")?1:range.equals("Week")?7:focus.lengthOfMonth();
         LocalDate start=count==1?focus:count==7?week():focus.withDayOfMonth(1);
         for(int i=0;i<count;i++){
             LocalDate d=start.plusDays(activity&&!oldest?count-i-1:i);
             List<JSONObject> list=records(d);
-            if(activity&&!filter.equals("All"))list.removeIf(o->{
+            if(activity&&filter.equals("Needs review")){if(!needsReview(d))continue;}
+            else if(activity&&!filter.equals("All"))list.removeIf(o->{
                 int k=Arrays.asList(types).indexOf(type(o));
                 return !filter.equals(caption(o,false).equals("Weekly Off")?"Weekly Off":labels[k]);
             });
             if(activity&&list.isEmpty())continue;
-            label(row(body,field),format(d,"EEE, d MMM yyyy")+"    +",14,0,()->day(d));
+            list.sort(Comparator.comparing(log -> log.has("event_time")
+                ? Instant.parse(log.optString("event_time")) : Instant.MAX));
+            boolean planned=d.isAfter(LocalDate.now(zone)) && list.stream().anyMatch(log -> !caption(log,false).equals("Weekly Off"));
+            label(row(body,field),format(d,"EEE, d MMM yyyy")+(planned?" · Planned":"")+"    +",14,0,()->day(d));
+            if(activity && needsReview(d))label(row(body,24),"Needs review",12,0,null).setTextColor(orange);
             for(JSONObject log:list)label(row(body,34),caption(log,false),13,0,()->day(d)).setBackgroundColor((color(log)&0xffffff)|0x26000000);
         }
         if(body.getChildCount()==0)a.text(body,"No matching activity",14,false);
@@ -456,7 +671,10 @@ final class NativeCalendar {
     }
     void day(LocalDate d){
         LinearLayout body=a.column(gap);Dialog dialog=popup(format(d,"EEE, d MMM yyyy"),body);
-        action(body,"+   Add new record",()->{dialog.dismiss();add(d);});
+        dialog.getWindow().setGravity(Gravity.BOTTOM);
+        dialog.getWindow().setLayout(-1,-2);
+        Hours hours=new Hours(d);
+        if(hours.total>0)a.text(body,hours.shortTime()+" at the office",14,false);
         body.addView(new Space(a),1,dp(gap));
         for(JSONObject log:records(d)){
             String note=log.isNull("event_label")?"":log.optString("event_label");
@@ -469,15 +687,22 @@ final class NativeCalendar {
                     dialog.dismiss();run(()->Account.request("/api/attendance/"+log.getLong("id"),"DELETE",null),r->load());
                 }).show()).setContentDescription("Delete "+desc);
         }
+        LinearLayout actions=row(body,48);
+        label(actions,"Mark as leave",14,0,()->{dialog.dismiss();add(d,2);});
+        label(actions,"Work from home",14,0,()->{dialog.dismiss();add(d,3);});
+        action(body,"Add a missed entry",()->{dialog.dismiss();add(d);});
     }
-    void add(LocalDate date){
+    void add(LocalDate date){add(date,0);}
+    void add(LocalDate date,int initial){
         LinearLayout body=a.column(gap);Dialog dialog=popup("Add new record",body);
-        int[] kind={0};String[] category={categories[0]};LocalTime[] time={LocalTime.of(9,0)};
+        int[] kind={initial};String[] category={categories[0]};LocalTime[] time={LocalTime.of(9,0)};
         a.text(body,format(date,"EEE, d MMM yyyy"),14,false);
-        TextView type=label(row(body,48),labels[0]+"  ▾",15,0,null);
+        TextView type=label(row(body,48),labels[initial]+"  ▾",15,0,null);
         type.setBackground(a.surface(PAPER,radius));
         TextView detail=label(row(body,48),"09:00",15,0,null);
         detail.setBackground(a.surface(PAPER,radius));
+        if(initial==2)detail.setText(category[0]+"  ▾");
+        if(initial==3)((View)detail.getParent()).setVisibility(View.GONE);
         EditText note=input(body,"Optional note",1);
         type.setOnClickListener(v->choose("Record type",labels,s->{
             kind[0]=Arrays.asList(labels).indexOf(s);type.setText(s+"  ▾");

@@ -90,7 +90,13 @@ test("code and session lifecycle using simulated provider responses", async () =
   };
   assert.equal(await post(undefined, "bad"), 400);
   assert.equal(await post(), 200);
-  assert.equal(await post(), 429);
+  const limited = await POST(new Request("http://localhost/api/get-access/code", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  }));
+  assert.equal(limited.status, 429);
+  const retry = Number(limited.headers.get("retry-after"));
+  assert.ok(retry > 0 && retry <= 30);
   const challenge = jar.get("whim_challenge");
   assert.equal(await post(code, "other@example.test"), 400);
   assert.equal(await post(code), 200);
@@ -103,6 +109,7 @@ test("code and session lifecycle using simulated provider responses", async () =
   assert.equal(await post(code), 400);
   const client = await session.sessionClient();
   assert.equal((await client.auth.getUser()).data.user.email, email);
+  await checkAppearance();
   byLabel("Whim_profiles")[0].data.is_deactivated = true;
   assert.equal((await client.auth.getUser()).data.user, null);
   await client.auth.signOut();
@@ -188,4 +195,35 @@ test("dashboard recovers from a throttled attendance read without losing records
     SDK.RushDB = Base;
     mocks["@/lib/rushdb"] = original;
   }
+});
+
+async function checkAppearance() {
+  const tokens = mocks["@/lib/design"] = load("lib/design.ts");
+  const api = load("app/api/appearance/route.ts");
+  const { userId, updatedAt } = await (await api.GET()).json();
+  const appearance = { accent: "Jade", font: "WHIM", canvas: "#123456", fx: tokens.defaults };
+  const save = (overrides) => api.POST(new Request("http://localhost/api/appearance", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ userId, updatedAt, appearance, ...overrides }),
+  }));
+  assert.equal((await save({ userId: "different-account" })).status, 409);
+  assert.equal((await save({ appearance: { ...appearance, canvas: "invalid" } })).status, 400);
+  assert.equal((await save({})).status, 200);
+  assert.equal((await save({})).status, 409);
+  const current = await (await api.GET()).json();
+  assert.deepEqual(current.appearance, appearance);
+  assert.ok(current.updatedAt > updatedAt);
+}
+
+test("design feed supports conditional refresh and rejects unsupported sizes", async () => {
+  const tokens = mocks["@/lib/design"] = load("lib/design.ts");
+  const api = load("app/api/design/route.ts");
+  const url = "http://localhost/api/design";
+  const first = api.GET(new Request(url));
+  assert.equal(first.status, 200);
+  const data = await first.json();
+  assert.ok(tokens.validDesign(data));
+  assert.equal(tokens.validDesign({ ...data, chipHeight: 999 }), false);
+  const cached = api.GET(new Request(url, { headers: { "If-None-Match": first.headers.get("ETag") } }));
+  assert.equal(cached.status, 304);
 });

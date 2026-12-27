@@ -1,7 +1,10 @@
+import Image from "next/image";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon, Logout03Icon, Settings02Icon } from "@hugeicons/core-free-icons";
 
 type DashboardTopPanelProps = {
+  phoneTitle?: string;
+  preview: boolean;
   firstName: string;
   localDateTime: string;
   identityName: string;
@@ -12,6 +15,8 @@ type DashboardTopPanelProps = {
 };
 
 export function DashboardTopPanel({
+  phoneTitle,
+  preview,
   firstName,
   localDateTime,
   identityName,
@@ -25,15 +30,19 @@ export function DashboardTopPanel({
       className="app-dashboard-identity-panel"
     >
       <div className="app-dashboard-identity-main">
-        <div className="app-dashboard-identity-copy">
-          <h1 className="app-dashboard-identity-title">{`Welcome, ${firstName}.`}</h1>
-          <p className="app-dashboard-identity-meta">
-            {localDateTime || "Local date and time"}
-          </p>
+        <div className="attendance-brand">
+          <Image src="/brand/FBFLogo-OR.png" width={40} height={40} alt="WHIM" />
+          <div className="app-dashboard-identity-copy">
+            <h1 className="app-dashboard-identity-title">{phoneTitle ?? `Welcome, ${firstName}.`}</h1>
+            <p className="app-dashboard-identity-meta">
+              {localDateTime || "Local date and time"}
+            </p>
+          </div>
         </div>
-
         <div className="app-dashboard-identity-actions">
-          <button
+          {preview ? !phoneTitle && (
+            <a href="?preview=live" className="sample-exit" title="Discard sample edits and return to real attendance">Exit preview</a>
+          ) : <button
             type="button"
             className="app-dashboard-settings-trigger"
             aria-label="Calendar settings"
@@ -46,7 +55,7 @@ export function DashboardTopPanel({
               strokeWidth={2}
               className="size-5"
             />
-          </button>
+          </button>}
           <div className="app-dashboard-profile-menu">
             <button
               type="button"
@@ -61,6 +70,7 @@ export function DashboardTopPanel({
                 <strong>{identityName}</strong>
                 <span>{email ?? "No email available"}</span>
               </div>
+              {preview && phoneTitle && <a className="app-dashboard-profile-popover-action" href="?preview=live">Exit preview</a>}
               <a className="app-dashboard-profile-popover-action" href="/logout">
                 <HugeiconsIcon icon={Logout03Icon} strokeWidth={2} className="size-4" />
                 Log out

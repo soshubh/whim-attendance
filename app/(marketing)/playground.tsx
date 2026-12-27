@@ -674,8 +674,6 @@ export function Playground({
           {children}
           <footer>
             <span>© WHIM</span>
-            <Link href="/get-access">Sign in</Link>
-            <Link href="/dashboard">Dashboard</Link>
             <Link href="/privacy">Privacy</Link>
             <Link href="/terms">Terms</Link>
           </footer>

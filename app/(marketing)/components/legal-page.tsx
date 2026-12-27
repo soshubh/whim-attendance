@@ -1,7 +1,7 @@
-import styles from "../home.module.css";
+import styles from "../playground.module.css";
 import type { ReactNode } from "react";
 
-import { MarketingPageShell } from "./marketing-page-shell";
+import { Playground } from "../playground";
 
 type LegalSection = {
   title: string;
@@ -24,20 +24,26 @@ export function LegalPage({
   sections,
 }: LegalPageProps) {
   return (
-    <MarketingPageShell>
-      <article className={styles.legal} aria-label={eyebrow}>
-        <h1>{title}</h1>
-        <p>{intro}</p>
-        <small>{lastUpdated}</small>
-        {sections.map((section) => (
-          <section key={section.title}>
-            <h2>{section.title}</h2>
-            {section.body.map((paragraph, index) => (
-              <p key={index}>{paragraph}</p>
-            ))}
-          </section>
-        ))}
-      </article>
-    </MarketingPageShell>
+    <Playground access>
+      <main className={styles.legal} aria-label={eyebrow}>
+        <div>
+          <header>
+            <h1>{title}</h1>
+            <p>{intro}</p>
+            <small>{lastUpdated}</small>
+          </header>
+        </div>
+        <div>
+          {sections.map((section) => (
+            <section key={section.title}>
+              <h2>{section.title}</h2>
+              {section.body.map((paragraph, index) => (
+                <p key={index}>{paragraph}</p>
+              ))}
+            </section>
+          ))}
+        </div>
+      </main>
+    </Playground>
   );
 }

@@ -1,8 +1,12 @@
 "use client";
 
+import { PhoneMonth, PhoneTabs, type Tab } from "./components/phone";
 import { Dropdown } from "@/app/components/dropdown";
 import { APP_TIMEZONE, attendanceDateKey, attendanceInstant } from "@/lib/attendance-time";
-import { startTransition, useEffect, useMemo, useRef, useState } from "react";
+import { sampleAttendance } from "./sample-attendance";
+import { averageDay, durationLabel, workday } from "./workday";
+import { WorkdaySummary } from "./components/workday-summary";
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RecordDialog } from "./components/record-dialog";
 
 import type { AttendanceSettingsPayload } from "@/lib/attendance-settings";
@@ -264,6 +268,10 @@ export function AttendanceDashboard({
   const firstName = getFirstName(fullName, email);
   const userInitial = getUserInitial(fullName, email);
   const identityName = fullName ?? firstName;
+  const [phone,setPhone] = useState(false);
+  const [tab,setTab] = useState<Tab>("Today");
+  const [desktop, setDesktop] = useState(false);
+  const [now, setNow] = useState(0);
   const [localDateTime, setLocalDateTime] = useState("");
   const [monthKey, setMonthKey] = useState(initialMonthKey);
   const [range, setRange] = useState<CalendarRange>("Month");
@@ -280,7 +288,21 @@ export function AttendanceDashboard({
     ? [first, last].find(key => !key.startsWith(monthKey))?.slice(0, 7)
     : undefined;
   const [extra, setExtra] = useState<{ month: string; rows: DashboardAttendanceLog[] | null }>();
-  const [logs, setLogs] = useState(initialLogs);
+  const [todayMonthLogs, setTodayMonthLogs] = useState(initialLogs);
+  const [liveLogs, setLogs] = useState(initialLogs);
+  const [samples, setSamples] = useState<DashboardAttendanceLog[] | null>(null);
+  const sampleId = useRef(-1000);
+  const logs = useMemo(() => samples?.filter(row => row.event_time.startsWith(monthKey)) ?? liveLogs,
+    [samples, monthKey, liveLogs]);
+
+  useEffect(() => {
+    if (process.env.NODE_ENV === "development" &&
+        ["localhost", "127.0.0.1"].includes(window.location.hostname) &&
+        new URLSearchParams(window.location.search).get("preview") !== "live") {
+      setSamples(sampleAttendance(key =>
+        initialSettings.recurringRules.some(rule => doesRecurringRuleMatchDate(key, rule)), todayKey));
+    }
+  }, [todayKey, initialSettings]);
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [loadingMonth, setLoadingMonth] = useState(false);
   const [activePanel, setActivePanel] = useState<DashboardPanelType | null>(null);
@@ -299,7 +321,7 @@ export function AttendanceDashboard({
   const monthCacheRef = useRef(new Map<string, DashboardAttendanceLog[]>(Object.entries(initialMonthCache)));
   const refreshTimeoutRef = useRef<number | null>(null);
 
-  async function fetchMonthLogs(targetMonth: string) {
+  const fetchMonthLogs = useCallback(async (targetMonth: string) => {
     const response = await fetch(`/api/attendance?month=${targetMonth}`, {
       method: "GET",
       cache: "no-store",
@@ -315,8 +337,9 @@ export function AttendanceDashboard({
 
     const nextLogs = payload.logs ?? [];
     monthCacheRef.current.set(targetMonth, nextLogs);
+    if (targetMonth === initialMonthKey) setTodayMonthLogs(nextLogs);
     return nextLogs;
-  }
+  }, [initialMonthKey]);
 
   function openMonth(targetMonthKey: string, nextSelectedDateKey: string | null = null) {
     if (targetMonthKey === monthKey && nextSelectedDateKey === selectedDateKey) {
@@ -346,7 +369,7 @@ export function AttendanceDashboard({
       if (active) setExtra({ month: neighbor, rows });
     });
     return () => { active = false; };
-  }, [neighbor, monthKey]);
+  }, [neighbor, monthKey, fetchMonthLogs]);
 
   function movePeriod(delta: number) {
     const date = getDateFromDateKey(focusDate);
@@ -369,7 +392,7 @@ export function AttendanceDashboard({
   function handleDateCellClick(dateKey: string, inCurrentMonth: boolean) {
     setAnchor(dateKey);
     if (inCurrentMonth) {
-      const isSameDate = activePanel === "activity" && selectedDateKey === dateKey;
+      const isSameDate = !pinned && activePanel === "activity" && selectedDateKey === dateKey;
       setSelectedDateKey(isSameDate ? null : dateKey);
       setActivePanel(isSameDate ? null : "activity");
       return;
@@ -382,6 +405,7 @@ export function AttendanceDashboard({
   useEffect(() => {
     monthCacheRef.current = new Map<string, DashboardAttendanceLog[]>(Object.entries(initialMonthCache));
     monthCacheRef.current.set(initialMonthKey, initialLogs);
+    setTodayMonthLogs(initialLogs);
 
   }, [initialLogs, initialMonthCache, initialMonthKey]);
 
@@ -420,7 +444,7 @@ export function AttendanceDashboard({
     return () => {
       active = false;
     };
-  }, [initialLogs, initialMonthCache, initialMonthKey, monthKey, todayKey]);
+  }, [initialLogs, initialMonthCache, initialMonthKey, monthKey, todayKey, fetchMonthLogs]);
 
   useEffect(() => {
     const previousMonthKey = getNextMonthKey(monthKey, -1);
@@ -433,14 +457,22 @@ export function AttendanceDashboard({
     if (neighbor !== nextMonthKey && !monthCacheRef.current.has(nextMonthKey)) {
       void fetchMonthLogs(nextMonthKey);
     }
-  }, [monthKey, neighbor]);
+  }, [monthKey, neighbor, fetchMonthLogs]);
 
   useEffect(() => {
     setHasHydrated(true);
+    const media = window.matchMedia("(min-width: 1101px)");
+    const small = window.matchMedia("(max-width: 720px)");
+    const sync = () => { setDesktop(media.matches); setPhone(small.matches); };
+    small.addEventListener("change", sync);
+    sync();
+    media.addEventListener("change", sync);
+    return () => { media.removeEventListener("change", sync); small.removeEventListener("change", sync); };
   }, []);
 
   useEffect(() => {
     function updateLocalClock() {
+      setNow(Math.floor(Date.now() / 60000) * 60000);
       setLocalDateTime(
         new Intl.DateTimeFormat("en-IN", {
           day: "numeric",
@@ -494,7 +526,7 @@ export function AttendanceDashboard({
   useEffect(() => {
     if (activePanel) {
       setRenderedPanel(activePanel);
-      if (window.matchMedia("(max-width: 1100px)").matches) {
+      if (window.matchMedia("(min-width: 721px) and (max-width: 1100px)").matches) {
         document.querySelector(".app-attendance-main-stage")?.scrollIntoView({ block: "nearest" });
       }
       const timeoutId = window.setTimeout(() => {
@@ -561,6 +593,10 @@ export function AttendanceDashboard({
   }
 
   async function handleDeleteEntry(entryId: number) {
+    if (samples) {
+      setSamples(rows => rows?.filter(row => row.id !== entryId) ?? null);
+      return true;
+    }
     setDeletingEntryId(entryId);
     setDeleteEntryError("");
 
@@ -578,6 +614,7 @@ export function AttendanceDashboard({
       const nextLogs = logs.filter((log) => log.id !== entryId);
       setLogs(nextLogs);
       monthCacheRef.current.set(monthKey, nextLogs);
+      if (monthKey === initialMonthKey) setTodayMonthLogs(nextLogs);
       await refreshSettingsState();
       return true;
     } finally {
@@ -601,9 +638,16 @@ export function AttendanceDashboard({
     const eventLabel =
       payload.type === "WEEKLY_OFF"
         ? "Manual Weekly Off"
-        : payload.type === "LEAVE"
+        : payload.type === "LEAVE" || payload.type === "IN" || payload.type === "OUT"
           ? payload.label?.trim() || null
           : null;
+
+    if (samples) {
+      const entry = { id: sampleId.current--, event_type: eventType, event_time: eventTime,
+        leave_category: leaveCategory, event_label: eventLabel };
+      setSamples(rows => rows && [...rows, entry]);
+      return;
+    }
 
     const response = await fetch("/api/attendance", {
       method: "POST",
@@ -628,10 +672,11 @@ export function AttendanceDashboard({
     }
 
     const targetMonth = dateKey.slice(0, 7);
-    const cached = monthCacheRef.current.get(targetMonth);
+    const cached = monthCacheRef.current.get(targetMonth) ?? (targetMonth === initialMonthKey ? todayMonthLogs : undefined);
     if (cached) {
       const updated = [...cached.filter((log) => log.id !== saved.id), saved];
       monthCacheRef.current.set(targetMonth, updated);
+      if (targetMonth === initialMonthKey) setTodayMonthLogs(updated);
       if (targetMonth === monthKey) setLogs(updated);
     } else if (targetMonth === monthKey) {
       setLogs((current) => [...current.filter((log) => log.id !== saved.id), saved]);
@@ -711,16 +756,17 @@ export function AttendanceDashboard({
 
       window.clearInterval(timer);
     };
-  }, [monthKey, todayKey, userId]);
+  }, [monthKey, todayKey, userId, fetchMonthLogs]);
 
   const logsByDate = useMemo(() => groupLogs(logs), [logs]);
 
-  const stats = useMemo<DashboardStatSummary>(() => {
+  function summarize(through?: string): DashboardStatSummary {
     const presentDays = new Set<string>();
     const leaveDays = new Set<string>();
     const wfhDays = new Set<string>();
 
     for (const [dateKey, dateLogs] of logsByDate) {
+      if (through && dateKey > through) continue;
       for (const log of dateLogs) {
         if (log.event_type === "IN" || log.event_type === "OUT") {
           presentDays.add(dateKey);
@@ -741,7 +787,9 @@ export function AttendanceDashboard({
       leaveDays: leaveDays.size,
       wfhDays: wfhDays.size,
     };
-  }, [logsByDate]);
+  }
+  const stats = summarize();
+  const recordedStats = todayKey.startsWith(monthKey) ? summarize(todayKey) : stats;
 
   const leaveEntries = useMemo<DashboardListEntry[]>(() => {
     const grouped = new Map<string, string[]>();
@@ -797,8 +845,8 @@ export function AttendanceDashboard({
   }, [logs]);
 
   const adjacentLogs = useMemo(
-    () => groupLogs(neighbor && extra?.month === neighbor ? extra.rows ?? [] : []),
-    [neighbor, extra],
+    () => groupLogs(samples ?? (neighbor && extra?.month === neighbor ? extra.rows ?? [] : [])),
+    [neighbor, extra, samples],
   );
 
   const { calendarCells, calendarRowCount } = useMemo(() => {
@@ -864,6 +912,7 @@ export function AttendanceDashboard({
         dayNumber: date.getDate(),
         inCurrentMonth,
         isToday: dateKey === todayKey,
+        planned: dateKey > todayKey,
         hasPresent,
         hasLeave,
         hasWeeklyOff,
@@ -878,16 +927,35 @@ export function AttendanceDashboard({
     };
   }, [adjacentLogs, settingsState.recurringRules, hasHydrated, logsByDate, monthKey, todayKey]);
 
+  const pinned = desktop && range === "Month" && !activity;
+  const detailKey = selectedDateKey ?? (pinned ? focusDate : null);
+  const average = useMemo(() => averageDay(samples ?? todayMonthLogs, todayKey, now),
+    [samples, todayMonthLogs, todayKey, now]);
+  const todayRows = useMemo(() =>
+    (samples ?? todayMonthLogs).filter(row => attendanceDateKey(row.event_time) === todayKey),
+    [samples, todayMonthLogs, todayKey]);
+  const days = useMemo(() => {
+    const result = new Map<string, ReturnType<typeof workday>>();
+    for (const [key, rows] of logsByDate) {
+      result.set(key, workday(rows, samples && key > todayKey ? Infinity : now, key === todayKey));
+    }
+    return result;
+  }, [logsByDate, now, todayKey, samples]);
+  const hours = (key: string) => {
+    const day = days.get(key);
+    return day?.sessions.length ? durationLabel(day.total) : undefined;
+  };
+
   const selectedDateDetail = useMemo<SelectedDateDetail | null>(() => {
-    if (!selectedDateKey) {
+    if (!detailKey) {
       return null;
     }
 
-    const sourceDayLogs = logsByDate.get(selectedDateKey) ?? [];
+    const sourceDayLogs = logsByDate.get(detailKey) ?? [];
     const dayLogs = hasHydrated
       ? sourceDayLogs.filter((log) => !isAutoWeeklyOffLog(log))
       : sourceDayLogs;
-    const entries = dayLogs.flatMap((log) => {
+    const entries: SelectedDateDetail["entries"] = dayLogs.flatMap((log) => {
       if (
         log.event_type !== "IN" &&
         log.event_type !== "OUT" &&
@@ -902,13 +970,14 @@ export function AttendanceDashboard({
           id: log.id,
           deletable: !isAutoWeeklyOffLog(log),
           ...getSelectedDateEntry(log),
+          reason: log.event_type === "IN" || log.event_type === "OUT" ? log.event_label ?? undefined : undefined,
         },
       ];
     });
 
     if (
       hasHydrated &&
-      settingsState.recurringRules.some(rule => doesRecurringRuleMatchDate(selectedDateKey, rule)) &&
+      settingsState.recurringRules.some(rule => doesRecurringRuleMatchDate(detailKey, rule)) &&
       !entries.some((entry) => entry.tone === "weekoff")
     ) {
       entries.push({
@@ -921,18 +990,65 @@ export function AttendanceDashboard({
     }
 
     return {
-      label: getLongDateLabel(selectedDateKey),
+      label: getLongDateLabel(detailKey),
       entries,
     };
-  }, [settingsState.recurringRules, hasHydrated, logsByDate, selectedDateKey]);
+  }, [settingsState.recurringRules, hasHydrated, logsByDate, detailKey]);
 
-  const sidePanel = renderedPanel;
+  const period = range.toLowerCase();
+  const monthLabel = {
+    Year: monthKey.slice(0, 4),
+    Month: getMonthLabel(monthKey),
+    Day: getShortDateLabel(focusDate) + " " + focusDate.slice(0, 4),
+    Week: getShortDateLabel(first) + " – " + getShortDateLabel(last),
+  }[range];
 
-  return (
+  function goToToday() {
+    setAnchor(todayKey);
+    setActivePanel(null);
+    openMonth(todayKey.slice(0, 7));
+  }
+
+  const toolbar = (
     <>
+      <div className="app-attendance-month-nav">
+        <button type="button" className="app-attendance-today-button" onClick={goToToday}>
+          Today
+        </button>
+        <button
+          type="button"
+          className="app-attendance-nav-button"
+          onClick={() => movePeriod(-1)}
+          aria-label={`Previous ${period}`}
+        >
+          &#8249;
+        </button>
+        <span className="app-attendance-month-label">{monthLabel}</span>
+        <button
+          type="button"
+          className="app-attendance-nav-button"
+          onClick={() => movePeriod(1)}
+          aria-label={`Next ${period}`}
+        >
+          &#8250;
+        </button>
+      </div>
+
+      {!phone && <ViewControls activity={activity} onActivity={setActivity} />}
+    </>
+  );
+
+  const showToday = phone && tab === "Today";
+  const sidePanel = activePanel ?? (pinned ? "activity" : renderedPanel);
+
+  const header = (
       <DashboardTopPanel
+        preview={samples !== null}
+        phoneTitle={phone ? tab==="Calendar" ? monthLabel : showToday ? "Hi, "+firstName : "Activity" : undefined}
         firstName={firstName}
-        localDateTime={localDateTime}
+        localDateTime={phone && !showToday ? tab==="Calendar" ? "Tap a day for details" : getMonthLabel(monthKey) : !hasHydrated || desktop || phone ? new Intl.DateTimeFormat("en-GB", {
+          weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: APP_TIMEZONE,
+        }).format(attendanceInstant(todayKey + "T12:00:00")) : localDateTime}
         identityName={identityName}
         email={email}
         userInitial={userInitial}
@@ -940,44 +1056,84 @@ export function AttendanceDashboard({
         onToggleSettings={() => togglePanel("settings")}
       />
 
-      <section className="app-attendance-board" data-panel-open={isRightPanelOpen}>
-        <DashboardLeftPanel
-          period={range.toLowerCase()}
-          monthLabel={range === "Year" ? monthKey.slice(0, 4) : range === "Month" ? getMonthLabel(monthKey) : range === "Day"
-            ? getShortDateLabel(focusDate) + " " + focusDate.slice(0, 4)
-            : getShortDateLabel(first) + " – " + getShortDateLabel(last)}
-          controls={<>
-            <ViewControls
-              range={range}
-              activity={activity}
-              onRange={next => {
-                if (next === "Year") setActivity(false);
-                setRange(next);
-              }}
-              onActivity={next => {
-                if (next && range === "Year") setRange("Month");
-                setActivity(next);
-              }}
-            />
-            {range !== "Month" && <small className="attendance-summary-month">{getMonthLabel(monthKey)} summary</small>}
-          </>}
+  );
+
+  // The viewport and localhost preview are both resolved on mount.
+  if (!hasHydrated) {
+    return (
+      <>
+        {header}
+        <div className="attendance-pending" role="status" aria-label="Loading attendance">
+          <div />
+          <div />
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <>
+      {header}
+      {(desktop || showToday) && <>
+        <WorkdaySummary
+          monthKey={monthKey}
+          monthLabel={getMonthLabel(monthKey)}
+          average={average}
+          desktop={desktop}
+          day={workday(todayRows, now, true)}
+          now={now}
+          today={todayKey}
+          stats={recordedStats}
+          loading={!now}
+          loadingTotals={!now || (samples === null && loadingMonth)}
+          total={Array.from(days).reduce((sum, [key, day]) => key <= todayKey ? sum + day.total : sum, 0)}
+          onPunch={(type, time) => handleAddEntry(todayKey, { type, time })}
+        />
+        {desktop && <div className="attendance-toolbar">{toolbar}</div>}
+        {showToday && <section className="phone-week">
+          <div className="app-eyebrow">Last 7 days</div>
+          <div>{Array.from({length:7},(_,i)=>{
+            const date=getDateFromDateKey(todayKey);
+            date.setDate(date.getDate()-6+i);
+            const key=getDateKey(date);
+            const rows=samples ?? initialMonthCache[key.slice(0,7)] ?? [];
+            const day=days.get(key) ?? workday(rows.filter(r=>attendanceDateKey(r.event_time)===key),now,key===todayKey);
+            const minutes=Math.floor(day.total/60000);
+            return <span key={key}>{minutes>0 && Math.floor(minutes/60)+":"+pad(minutes%60)}
+              <i data-empty={!minutes} style={{height: Math.max(3,Math.min(100,minutes/7))+"%"}}/>
+              {DAY_LABELS[date.getDay()][0]}</span>;
+          })}</div>
+        </section>}
+      </>}
+      {phone && <PhoneTabs tab={tab} select={next=>{
+        setTab(next);setActivePanel(null);setSelectedDateKey(null);
+        setRange("Month");setActivity(next==="Activity");
+        if(next==="Today")goToToday();
+        window.scrollTo(0,0);
+      }}/> }
+      <section className="app-attendance-board" data-panel-open={pinned || isRightPanelOpen}>
+        {!phone && <DashboardLeftPanel
+          toolbar={
+            <>
+              {toolbar}
+              {range !== "Month" && (
+                <small className="attendance-summary-month">{getMonthLabel(monthKey)} summary</small>
+              )}
+            </>
+          }
+          summaryLabel={getMonthLabel(monthKey) + " summary"}
           stats={stats}
           presentEntries={presentEntries}
           leaveEntries={leaveEntries}
           wfhEntries={wfhEntries}
-          onPreviousMonth={() => movePeriod(-1)}
-          onNextMonth={() => movePeriod(1)}
-          onToday={() => {
-            setAnchor(todayKey);
-            setActivePanel(null);
-            openMonth(todayKey.slice(0, 7));
-          }}
           onAddLeave={() => openQuickAction("leave")}
           onAddWfh={() => openQuickAction("wfh")}
-        />
-
+        />}
+        {phone && !showToday && <div className="phone-period">{toolbar}</div>}
         <div className="app-attendance-main-stage">
-          {range === "Year" ? (
+          {showToday ? null : phone && range==="Month" ? (
+            <PhoneMonth cells={calendarCells} stats={recordedStats} hours={key => key <= todayKey ? hours(key) : undefined} activity={tab==="Activity"} select={handleDateCellClick} loading={loadingMonth}/>
+          ) : range === "Year" ? (
             <YearCalendar
               year={Number(monthKey.slice(0, 4))}
               today={todayKey}
@@ -997,10 +1153,22 @@ export function AttendanceDashboard({
           ) : range === "Month" && !activity ? (
             <DashboardMiddlePanel
               dayLabels={DAY_LABELS}
-              calendarCells={calendarCells}
+              calendarCells={desktop ? calendarCells.map(cell => {
+                const day = days.get(cell.dateKey);
+                const status = cell.badges.find(b => b.tone === "leave" || b.tone === "wfh");
+                return {
+                  ...cell,
+                  duration: cell.hasWeeklyOff ? "Off day" : undefined,
+                  badges: status ? [status] : cell.hasPresent ? [{
+                    tone: "present-in" as const,
+                    label: day?.start !== undefined ? cell.isToday ? "Checked in" : "Missing out"
+                      : day?.sessions.length ? "In office" : "Check-out",
+                  }] : [],
+                };
+              }) : calendarCells}
               calendarRowCount={calendarRowCount}
               loadingMonth={loadingMonth}
-              selectedDateKey={selectedDateKey}
+              selectedDateKey={detailKey}
               onDateClick={handleDateCellClick}
             />
           ) : neighbor && extra?.month === neighbor && !extra.rows ? (
@@ -1019,9 +1187,16 @@ export function AttendanceDashboard({
 
           <DashboardRightPanel
             activePanel={sidePanel}
-            isOpen={Boolean(sidePanel && isRightPanelOpen)}
+            isOpen={pinned || Boolean(sidePanel && isRightPanelOpen)}
+            pinned={pinned}
+            phone={phone}
+            duration={detailKey && detailKey <= todayKey ? hours(detailKey) : undefined}
+            shortDate={pinned && detailKey ? new Intl.DateTimeFormat("en-GB", {
+              weekday: "short", day: "numeric", month: "short", timeZone: APP_TIMEZONE,
+            }).format(attendanceInstant(detailKey + "T12:00:00")) : undefined}
+            onQuickAction={openQuickAction}
             selectedDateDetail={selectedDateDetail}
-            selectedDateKey={selectedDateKey}
+            selectedDateKey={detailKey}
             settingsState={settingsState}
             deletingEntryId={deletingEntryId}
             deleteEntryError={deleteEntryError}

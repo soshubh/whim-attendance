@@ -54,10 +54,13 @@ export function DashboardDateCard({
       className={[
         "app-attendance-date-cell",
         variantClass,
+        cell.planned ? "is-planned" : "",
+        cell.hasWeeklyOff && cell.inCurrentMonth ? "is-rest-day" : "",
         cell.isToday ? "is-today" : "",
       ]
         .filter(Boolean)
         .join(" ")}
+      title={cell.hasWeeklyOff ? "Weekly off" : undefined}
       onClick={handleActivate}
       onKeyDown={handleKeyDown}
       role={isInteractive ? "button" : undefined}
@@ -66,6 +69,7 @@ export function DashboardDateCard({
     >
       <div className="app-attendance-date-head">
         <span className="app-attendance-date-number">{cell.dayNumber}</span>
+        {cell.inCurrentMonth && cell.duration && <small>{cell.duration}</small>}
         {cell.inCurrentMonth && cell.isToday ? (
           <span className="app-attendance-date-marker" aria-hidden="true" />
         ) : null}
@@ -79,9 +83,9 @@ export function DashboardDateCard({
                 <span
                   key={`${cell.dateKey}-${badge.tone}-${badge.label}-${index}`}
                   className={`app-attendance-date-detail is-${badge.tone}`}
-                  title={badge.label}
+                  title={cell.planned ? badge.label + " · planned" : badge.label}
                 >
-                  <span>{badge.label}</span>
+                  <span>{badge.label}{cell.planned && " · planned"}</span>
                   <span className="attendance-compact-label" aria-hidden="true">{compactLabel(badge)}</span>
                 </span>
               ))}

@@ -6,31 +6,23 @@ import type { DashboardListEntry, DashboardStatSummary } from "../dashboard-shar
 import { DashboardSurfaceCard } from "./dashboard-surface-card";
 
 type DashboardLeftPanelProps = {
-  controls: React.ReactNode;
-  period: string;
-  monthLabel: string;
+  toolbar: React.ReactNode;
+  summaryLabel: string;
   stats: DashboardStatSummary;
   presentEntries: DashboardListEntry[];
   leaveEntries: DashboardListEntry[];
   wfhEntries: DashboardListEntry[];
-  onPreviousMonth: () => void;
-  onNextMonth: () => void;
-  onToday: () => void;
   onAddLeave: () => void;
   onAddWfh: () => void;
 };
 
 export function DashboardLeftPanel({
-  controls,
-  period,
-  monthLabel,
+  toolbar,
+  summaryLabel,
   stats,
   presentEntries,
   leaveEntries,
   wfhEntries,
-  onPreviousMonth,
-  onNextMonth,
-  onToday,
   onAddLeave,
   onAddWfh,
 }: DashboardLeftPanelProps) {
@@ -107,7 +99,7 @@ export function DashboardLeftPanel({
       >
         <span className="app-attendance-stat-card-title">{label}</span>
         <span className="app-attendance-stat-card-dropdown-label">
-          {count} {count === 1 ? "day" : "days"}
+          <span>{count}</span> {count === 1 ? "day" : "days"}
         </span>
       </button>
     );
@@ -121,30 +113,8 @@ export function DashboardLeftPanel({
     >
       <div className="app-attendance-sidebar-stack">
         <div className="app-attendance-sidebar-fixed">
-          <div className="app-attendance-month-nav">
-            <button type="button" className="app-attendance-today-button" onClick={onToday}>
-              Today
-            </button>
-            <button
-              type="button"
-              className="app-attendance-nav-button"
-              onClick={onPreviousMonth}
-              aria-label={`Previous ${period}`}
-            >
-              &#8249;
-            </button>
-            <span className="app-attendance-month-label">{monthLabel}</span>
-            <button
-              type="button"
-              className="app-attendance-nav-button"
-              onClick={onNextMonth}
-              aria-label={`Next ${period}`}
-            >
-              &#8250;
-            </button>
-          </div>
-
-          {controls}
+          <div className="attendance-overview-title">{summaryLabel}</div>
+          {toolbar}
           {isCompactMobile ? (
             <div className="app-attendance-mobile-top-summary" aria-label="Attendance summary">
               <article className="app-attendance-mobile-top-summary-card is-present">

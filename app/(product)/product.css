@@ -1095,8 +1095,8 @@ select {
 
 .app-dashboard-settings-trigger,
 .app-dashboard-profile-badge {
-  width: 46px;
-  height: 46px;
+  width: var(--foundation-space-40);
+  height: var(--foundation-space-40);
   border-radius: var(--foundation-radius-full);
   color: var(--foundation-color-text);
   display: inline-flex;
@@ -1106,8 +1106,12 @@ select {
   border: 1px solid var(--foundation-stroke-neutral);
   cursor: pointer;
 }
+.app-dashboard-settings-trigger svg {
+  width: var(--foundation-space-16);
+  height: var(--foundation-space-16);
+}
 .app-dashboard-profile-badge {
-  font-size: var(--foundation-type-20);
+  font-size: var(--foundation-type-16);
   font-weight: var(--foundation-weight-medium);
 }
 
@@ -1188,13 +1192,19 @@ select {
   align-items: center;
   justify-content: center;
   gap: var(--foundation-space-8);
-  min-height: 40px;
+  min-height: var(--whim-field-height, var(--foundation-space-40));
   padding: 0 var(--foundation-space-16);
-  border: 1px solid var(--foundation-stroke-primary);
-  border-radius: var(--foundation-radius-full);
-  box-shadow: inset 0 0 12px 4px #ff4d000e;
-  color: var(--foundation-color-text-inverse);
+  border: 1px solid var(--foundation-stroke-neutral);
+  border-radius: var(--field-radius, var(--foundation-radius-4));
+  color: var(--foundation-color-text);
+  font-size: var(--foundation-type-14);
+  font-weight: var(--foundation-weight-medium);
   text-decoration: none;
+}
+
+.app-dashboard-profile-popover-action:is(:hover, :focus-visible) {
+  background: var(--highlight, color-mix(in srgb, currentColor 8%, transparent));
+  border-color: currentColor;
 }
 
 .app-dashboard-modal-backdrop {
@@ -2963,12 +2973,8 @@ select {
   padding: 0 var(--foundation-space-16) var(--foundation-space-16);
 }
 
-.attendance-views > span {
-  flex: 1;
-}
 
 .attendance-views button,
-.attendance-views select,
 .attendance-agenda-tools select {
   display: inline-flex;
   align-items: center;
@@ -3137,3 +3143,800 @@ select {
     max-height: 72dvh;
   }
 }
+
+.attendance-brand {
+  display: contents;
+}
+
+.attendance-brand img,
+.attendance-toolbar,
+.attendance-overview-title {
+  display: none;
+}
+
+@media (min-width: 1101px) {
+  .attendance-brand,
+  .attendance-toolbar,
+  .attendance-overview-title {
+    display: flex;
+    align-items: center;
+    gap: var(--foundation-space-12);
+  }
+
+  .attendance-brand {
+    flex: 0 0 22%;
+    min-width: 0;
+  }
+
+  .attendance-brand img {
+    display: block;
+  }
+
+  .attendance-brand .app-dashboard-identity-copy {
+    min-width: 0;
+    gap: 0;
+  }
+
+  .app-dashboard-shell .attendance-brand :is(h1, p) {
+    font-size: var(--brand-copy-size, var(--foundation-type-14));
+    line-height: var(--brand-copy-leading, 1.4);
+    letter-spacing: normal;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+
+  .attendance-brand .app-dashboard-identity-meta {
+    color: var(--muted);
+    font-weight: 400;
+  }
+
+  .attendance-toolbar {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .attendance-toolbar .app-attendance-month-nav {
+    min-width: 0;
+  }
+
+  .attendance-toolbar .app-attendance-month-label {
+    font-size: clamp(22px, 2vw, 28px);
+    letter-spacing: -0.04em;
+    line-height: 1.2;
+  }
+
+  .attendance-toolbar .app-attendance-nav-button {
+    width: var(--foundation-space-40);
+  }
+
+  .attendance-toolbar .app-attendance-today-button {
+    min-height: var(--foundation-space-40);
+    padding-inline: var(--foundation-space-12);
+  }
+
+  .attendance-toolbar .attendance-views {
+    padding: 0;
+    border: 0;
+    flex: none;
+  }
+
+
+  .app-attendance-sidebar-fixed > :not(.attendance-overview-title) {
+    display: none;
+  }
+
+  .attendance-overview-title {
+    height: var(--calendar-header-height);
+    padding-inline: var(--foundation-space-20);
+    border-bottom: 1px solid var(--foundation-stroke-neutral);
+    font: 500 11px/1.5 ui-monospace, monospace;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+  }
+
+  .attendance-overview-title::before {
+    content: "";
+    width: var(--foundation-space-8);
+    height: var(--foundation-space-8);
+    border: 1px solid currentColor;
+    border-radius: var(--foundation-radius-full);
+  }
+
+  .app-attendance-stat-card-dropdown-label span {
+    font-size: var(--foundation-type-24, 24px);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.04em;
+    color: var(--foundation-color-text);
+    vertical-align: middle;
+  }
+
+  .app-attendance-date-cell .app-attendance-date-marker {
+    display: none;
+  }
+
+  .app-attendance-date-cell.is-today .app-attendance-date-number {
+    background: var(--foundation-color-text);
+    color: var(--foundation-color-background);
+    border-radius: var(--foundation-radius-4, 4px);
+    padding-inline: var(--foundation-space-4);
+  }
+
+  .app-attendance-date-cell .app-attendance-date-detail {
+    justify-content: flex-start;
+    padding-inline: var(--foundation-space-6);
+    font-size: var(--foundation-type-12);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .app-attendance-date-detail > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .app-attendance-date-cell .app-attendance-date-detail:is(.is-weekoff, .is-summary) {
+    background: transparent;
+    border-color: transparent;
+    padding-inline: 0;
+    color: color-mix(in srgb, var(--foundation-color-text) 65%, transparent);
+  }
+}
+
+@media (min-width: 1101px) {
+  .app-shell.app-dashboard-shell:has(.workday) {
+    --workday-accent: var(--whim-brand-orange, #ff640a);
+    /* Preserve room for six calendar rows on short laptop screens. */
+    --dashboard-gap: clamp(var(--foundation-space-8), 5dvh - 26px, var(--foundation-space-20));
+    --workday-inset: clamp(var(--foundation-space-8), 6dvh - 30px, var(--foundation-space-24));
+    --day-inset: clamp(var(--foundation-space-4), 3dvh - 16px, var(--foundation-space-12));
+    --day-gutter: var(--foundation-space-12);
+    --dashboard-section-gap: clamp(var(--foundation-space-16), 6dvh - 26px, var(--pad));
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    height: 100dvh;
+    min-height: 660px;
+  }
+
+  .app-dashboard-shell > .app-dashboard-identity-panel {
+    min-height: var(--brand-header-height, 80px);
+    padding-block: var(--foundation-space-8);
+    align-items: center;
+  }
+
+  .attendance-toolbar :is(.app-attendance-month-nav, .attendance-views) {
+    gap: var(--foundation-space-12);
+  }
+
+  .attendance-toolbar .attendance-views button {
+    padding-inline: var(--foundation-space-16);
+    gap: var(--foundation-space-8);
+  }
+
+  .app-dashboard-shell .app-attendance-activity-body:has(.selected-day-heading) {
+    padding: var(--dashboard-section-gap) var(--pad);
+    gap: var(--workday-inset);
+  }
+
+  @media (max-height: 900px) {
+    .app-dashboard-shell .workday-track {
+      height: var(--foundation-space-32);
+    }
+  }
+
+  @media (max-height: 760px) {
+    .app-dashboard-shell:has(.workday) .app-attendance-board {
+      --calendar-header-height: var(--foundation-space-32);
+    }
+
+    .app-dashboard-shell .app-attendance-board .app-attendance-date-cell {
+      row-gap: 0;
+    }
+  }
+
+  .app-dashboard-shell .attendance-brand {
+    flex: 1;
+  }
+
+
+  .workday {
+    display: grid;
+    grid-template-columns: 25% minmax(0, 1fr) 25%;
+    grid-template-areas: "hours timeline punch" "hours totals punch";
+    border-bottom: var(--rule);
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
+  .workday-report { display: contents; }
+
+  .worked-month, .workday-now {
+    display: grid;
+    align-content: center;
+    gap: var(--foundation-space-4);
+    padding: var(--foundation-space-16);
+  }
+
+  .worked-month {
+    grid-area: hours;
+    padding-left: var(--pad);
+    gap: var(--foundation-space-12);
+    border-right: var(--rule);
+    container-type: inline-size;
+  }
+
+  .worked-month strong, .selected-day-heading strong {
+    color: var(--ink);
+    letter-spacing: -.055em;
+    font-size: clamp(32px, 21cqi, 48px);
+    font-weight: 600;
+    line-height: 1.1;
+  }
+
+  .workday-now {
+    grid-area: punch;
+    padding-inline: var(--pad);
+    border-left: var(--rule);
+  }
+
+  .workday-now button, .attendance-toolbar .app-attendance-nav-button {
+    border: var(--rule);
+    border-radius: var(--field-radius);
+    min-height: var(--whim-field-height);
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .workday-now button:hover { background: var(--highlight); }
+
+  /* Retain the timeline row height so the month navigation stays in place. */
+  .workday-plot[aria-hidden="true"] { visibility: hidden; }
+
+  .workday-period {
+    grid-area: timeline;
+    display: grid;
+    place-content: center;
+    text-align: center;
+    gap: var(--foundation-space-4);
+  }
+
+  .workday-period strong {
+    font-size: var(--foundation-type-20);
+    color: var(--ink);
+  }
+
+  .workday-now > span { text-align: center; }
+
+  .workday-plot {
+    grid-area: timeline;
+    padding: var(--workday-inset) var(--pad) var(--foundation-space-8);
+  }
+
+  .workday-plot > div, .workday-totals {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--foundation-space-8);
+  }
+
+  .workday-plot > div:first-child {
+    justify-content: flex-start;
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  .workday-totals {
+    grid-area: totals;
+    justify-content: center;
+    column-gap: var(--foundation-space-20);
+    flex-wrap: wrap;
+    padding: 0 var(--foundation-space-24) var(--workday-inset);
+    font-size: var(--foundation-type-14);
+  }
+
+  .workday-totals b { color: var(--ink); font-weight: 500; }
+
+  .workday-track {
+    position: relative;
+    height: var(--foundation-space-40);
+    margin-block: var(--foundation-space-8);
+    border-radius: var(--field-radius);
+    background: repeating-linear-gradient(to right, transparent 0 calc(12.5% - 1px), var(--track) calc(12.5% - 1px) 12.5%), color-mix(in srgb, var(--ink) 5%, transparent);
+  }
+
+  .workday-track i {
+    position: absolute;
+    inset-block: 20%;
+    min-width: 2px;
+    background: var(--workday-accent);
+    border-radius: var(--field-radius);
+  }
+
+  .workday-track i:last-child::after {
+    content: "";
+    position: absolute;
+    inset: -40% 0 -40% auto;
+    border-right: 2px solid var(--ink);
+  }
+
+  .workday-plot small, .app-attendance-date-head small {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .app-attendance-weekday-grid .app-attendance-weekday-cell {
+    justify-content: flex-start;
+    padding-inline: var(--day-gutter);
+    border-right: none;
+    color: var(--muted);
+  }
+
+  .app-attendance-date-grid .app-attendance-date-details {
+    grid-auto-rows: minmax(0, max-content);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-attendance-date-grid .app-attendance-date-detail {
+    white-space: normal;
+    text-align: left;
+    padding-block: var(--foundation-space-4);
+    min-height: var(--foundation-space-24);
+  }
+
+  .app-attendance-date-grid .app-attendance-date-detail > span:first-child {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+
+  .app-attendance-date-grid .is-planned .app-attendance-date-detail {
+    border: 1px dashed var(--status-color, var(--track));
+    background: transparent;
+    box-shadow: none;
+    color: var(--muted);
+  }
+
+  .app-attendance-date-grid .is-disabled .app-attendance-date-number { color: var(--muted); }
+
+  .app-dashboard-shell > .attendance-toolbar {
+    padding: var(--workday-inset) var(--pad);
+    border-bottom: var(--rule);
+  }
+
+  .attendance-toolbar .app-attendance-month-label {
+    font-size: var(--foundation-type-20, 20px);
+  }
+
+  .app-dashboard-shell .app-attendance-board {
+    --calendar-header-height: var(--foundation-space-40);
+  }
+
+  .app-dashboard-shell .app-attendance-board .app-attendance-date-cell {
+    padding: var(--day-inset) var(--day-gutter);
+    gap: var(--foundation-space-4);
+  }
+
+  .app-attendance-date-cell .app-attendance-date-details {
+    align-content: end;
+  }
+
+  .app-attendance-date-cell .app-attendance-date-detail {
+    justify-content: flex-start;
+    font-size: var(--foundation-type-10, 10px);
+  }
+
+  .app-attendance-date-grid .is-rest-day {
+    background-image: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--ink) 5%, transparent) 6px 12px);
+  }
+
+  .app-attendance-date-grid .app-attendance-date-cell.is-selected {
+    box-shadow: inset 0 0 0 2px var(--workday-accent);
+    background-color: var(--highlight);
+  }
+
+  .app-attendance-date-grid .app-attendance-date-cell.is-today .app-attendance-date-number {
+    color: var(--ink);
+    background: transparent;
+    padding: 0;
+    text-decoration: underline var(--workday-accent) 2px;
+    text-underline-offset: 3px;
+  }
+
+  .app-attendance-right-panel-close[hidden],
+  .app-attendance-activity-body:has(.selected-day-heading) .app-attendance-add-record-trigger-icon {
+    display: none;
+  }
+
+  .app-attendance-activity-body:has(.selected-day-heading) {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    gap: var(--foundation-space-16);
+  }
+
+  .selected-day-heading h3 {
+    justify-content: space-between;
+    display: flex;
+    align-items: center;
+    gap: var(--foundation-space-8);
+  }
+
+  .selected-day-heading small {
+    margin-left: auto;
+    font-size: var(--foundation-type-12);
+    font-weight: 400;
+    background: var(--highlight);
+    padding: var(--foundation-space-4) var(--foundation-space-8);
+    border-radius: var(--field-radius);
+  }
+
+  .selected-day-heading strong {
+    display: block;
+    margin-top: var(--foundation-space-12);
+    font-size: var(--foundation-space-32);
+  }
+
+  .selected-day-heading ~ .app-attendance-add-record-card {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .selected-day-heading ~ section .app-attendance-add-record-trigger {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+
+  .selected-day-heading ~ div .app-attendance-sidebar-detail-title::before {
+    content: "";
+    display: inline-block;
+    width: var(--foundation-space-8);
+    height: var(--foundation-space-8);
+    background: var(--status-color, var(--muted));
+    margin-right: var(--foundation-space-8);
+    border-radius: 50%;
+  }
+
+  .selected-day-heading h3 {
+    font-size: var(--foundation-type-18);
+    line-height: 1.3;
+    letter-spacing: -.03em;
+  }
+
+  .selected-day-heading span {
+    color: var(--muted);
+  }
+
+  .selected-day-heading ~ .app-attendance-sidebar-detail-list {
+    border-top: var(--rule);
+    padding-bottom: 0;
+    flex: none;
+    overflow: visible;
+    gap: 0;
+  }
+
+  .selected-day-heading ~ .app-attendance-add-record-card {
+    order: 1;
+    display: grid;
+    gap: var(--foundation-space-12);
+  }
+
+  .selected-day-heading ~ .app-attendance-add-record-card button {
+    padding: var(--foundation-space-6);
+    min-height: var(--whim-field-height);
+    font-size: var(--foundation-type-14);
+    font-weight: 500;
+    border: var(--rule);
+    background: transparent;
+  }
+
+  .selected-day-heading ~ .app-attendance-add-record-card button span {
+    font: inherit;
+  }
+
+  .selected-day-heading ~ div .app-attendance-sidebar-detail-item {
+    padding: var(--dashboard-gap) 0;
+    gap: var(--foundation-space-8);
+    border: 0;
+    border-bottom: var(--rule);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    align-items: center;
+  }
+
+  .selected-day-heading ~ div :is(.is-present-in, .is-present-out) .app-attendance-sidebar-detail-meta {
+    color: color-mix(in srgb, var(--status-color) 78%, var(--ink));
+    font-variant-numeric: tabular-nums;
+  }
+
+  .selected-day-heading ~ div .app-attendance-sidebar-detail-item-copy {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+  }
+}
+
+.sample-exit {
+  font-size: var(--foundation-type-12);
+  border: var(--rule);
+  padding: var(--foundation-space-8);
+  border-radius: var(--field-radius);
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  #whim-workspace:has(.phone-tabs) { width:100%; border:0; padding-bottom:0; }
+  #whim-workspace .app-dashboard-shell:has(.phone-tabs) {
+    --bar:calc(68px + env(safe-area-inset-bottom,0px));
+    --brand:var(--whim-brand-orange,#ff640a);
+    --inset:var(--foundation-space-16);
+    --summary-gap:var(--pad, var(--inset));
+    display:flex;
+    flex-direction:column;
+    height:auto;
+    min-height:100dvh;
+    padding-bottom:var(--bar);
+  }
+  #whim-workspace:has(.phone-tabs) > button {
+    position: fixed;
+    top: calc(var(--foundation-space-16) + env(safe-area-inset-top, 0px));
+    right: var(--foundation-space-8);
+    z-index: 12;
+  }
+  #whim-workspace:has(.phone-tabs) .app-dashboard-identity-panel {
+    position: sticky;
+    inset: 0 auto auto;
+    flex-shrink: 0;
+    max-width: none;
+    width: 100%;
+    padding: var(--inset);
+    padding-top: calc(var(--inset) + env(safe-area-inset-top, 0px));
+    z-index: 4;
+    border-radius: 0;
+    box-shadow: none;
+    background: var(--paper);
+  }
+  #whim-workspace:has(.phone-tabs) .app-dashboard-identity-main {padding-right:42px;gap:8px}
+  .attendance-brand {min-width:0}
+  .attendance-brand img {display:block;width:30px;height:30px}
+  .attendance-brand .app-dashboard-identity-meta {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #whim-workspace .phone-tabs button, #whim-workspace .phone-feed .phone-row {border-radius:0}
+  #whim-workspace .phone-tabs button:focus:not(:focus-visible) {outline:none}
+  #whim-workspace .phone-tabs button:focus-visible {outline-offset:-4px}
+  #whim-workspace .phone-tabs ~ .app-attendance-board:has(.phone-grid),
+  #whim-workspace .phone-tabs ~ .app-attendance-board .app-attendance-main-stage:has(.phone-grid) {
+    display:flex;
+    flex-direction:column;
+    flex:1 0 auto;
+  }
+  .phone-key span {display:inline-flex;align-items:center;gap:var(--foundation-space-6)}
+  #whim-workspace .phone-period .app-attendance-month-nav {padding:0;width:100%;gap:var(--foundation-space-8)}
+  .phone-period .app-attendance-today-button {margin-right:auto}
+  #whim-workspace .phone-period .app-attendance-nav-button {height:40px;width:40px;border:var(--rule)}
+  #whim-workspace .phone-feed .phone-row {padding-inline:var(--inset);overflow-wrap:anywhere}
+  .phone-feed > p {padding:var(--inset);text-align:center;color:var(--muted)}
+  .app-dashboard-identity-copy h1 {font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .phone-tabs, .workday-now button {
+    position:fixed;inset:auto 0 0;z-index:38;background:var(--paper);border-top:var(--rule);
+  }
+  .phone-tabs {display:flex;height:var(--bar);padding-bottom:env(safe-area-inset-bottom)}
+  .phone-tabs button {flex:1;display:grid;justify-items:center;align-content:center;gap:4px;font-size:12px;color:var(--muted)}
+  .phone-tabs button[aria-current] {box-shadow:inset 0 2px var(--brand);color:var(--ink);font-weight:600}
+  .workday {display:flex;flex-direction:column;padding:var(--summary-gap) var(--inset);border-bottom:var(--rule)}
+  .workday-now button {inset:auto var(--inset) calc(var(--bar) + 12px);height:52px;color:var(--paper);background:var(--ink);font-weight:600;box-shadow:0 0 0 16px var(--paper);z-index:37}
+  .worked-month {display:grid;gap:var(--foundation-space-8)}
+  .worked-month strong {font-size:clamp(36px,11vw,48px);line-height:1.1;letter-spacing:-.045em}
+  .workday-report {margin-top:var(--summary-gap)}
+  .workday-plot>div:first-child,.workday-totals {display:flex;align-items:center;flex-wrap:wrap;gap:var(--foundation-space-8)}
+  .shift-key,.workday-totals {color:var(--muted);font-size:12px}
+  .workday-totals {justify-content:space-between;margin-top:var(--summary-gap)}
+  .workday-totals b {display:block;color:var(--ink);font-size:16px}
+  .workday-track i {inset-block:var(--foundation-space-8);height:auto}
+  .workday-plot>div:last-child {display:flex;justify-content:space-between;color:var(--muted)}
+  .workday-track {position:relative;background:repeating-linear-gradient(90deg,var(--track) 0 1px,transparent 1px 10px);height:38px;margin:18px 0 6px}
+  .workday-track i {position:absolute;background:var(--brand);border-radius:var(--field-radius)}
+  .phone-week {padding:var(--summary-gap) var(--inset) 96px}
+  .phone-week>div:last-child {height:clamp(120px,20dvh,200px);display:flex;align-items:end;gap:8px}
+  .phone-week span {display:flex;flex-direction:column;justify-content:flex-end;height:100%;flex:1;text-align:center;font-size:11px;gap:6px}
+  .phone-week i {max-height:calc(100% - 52px);min-height:3px;background:var(--status-present);border-radius:3px}
+  .phone-week span:last-child i {background:var(--brand)}
+  #whim-workspace .phone-tabs ~ .app-attendance-board,
+  #whim-workspace .phone-tabs ~ .app-attendance-board .app-attendance-main-stage {
+    display:block;position:static;min-height:0;height:auto;padding:0;overflow:visible;
+  }
+  .phone-period,.phone-key,.phone-counts,.phone-feed>div {display:flex;align-items:center;border-bottom:var(--rule)}
+  .phone-period {padding:6px 12px;gap:8px}
+  .phone-period .app-attendance-month-nav {padding:0;gap:3px}
+  .phone-period .app-attendance-month-label {display:none}
+  .phone-period .app-attendance-nav-button {width:36px}
+  .phone-counts>div {flex:1;padding:var(--foundation-space-8);font-size:12px;color:var(--muted)}
+  .phone-counts>div+div {border-left:var(--rule)}
+  .phone-counts strong {display:block;color:var(--ink);font-size:16px}
+  .phone-grid {flex:1 0 auto;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center}
+  .phone-grid>small {padding:8px 0;font-family:monospace}
+  #whim-workspace .phone-grid button {border-top:var(--rule);border-right:var(--rule);height:100%;display:grid;justify-items:center;grid-template-rows:auto 1fr auto;padding:6px 0;border-radius:0}
+  .phone-grid button[aria-current] {box-shadow:inset 0 0 0 2px var(--brand)}
+  .phone-grid .outside {color:color-mix(in srgb,var(--ink) 35%,transparent)}
+  .phone-grid small {align-self:center;font-size:10px}
+  .phone-grid span {display:flex;gap:2px;max-width:90%}
+  .phone-grid [data-planned="true"] i {opacity:.55}
+  .phone-row span small {color:var(--muted);margin-bottom:var(--foundation-space-4)}
+  .phone-grid i,.phone-key i {display:block;width:16px;height:4px;border-radius:2px;background:var(--status-present)}
+  .phone-grid i:only-child {width:22px}
+  .phone-grid .leave,.phone-key .leave {background:var(--status-leave)}
+  .phone-grid .remote,.phone-key .remote {background:var(--status-remote)}
+  .phone-grid .rest,.phone-key i.rest {background:repeating-linear-gradient(135deg,transparent 0 5px,var(--highlight) 5px 10px)}
+  .phone-key {border-top:var(--rule);border-bottom:none;padding:12px;gap:5px;font-size:11px;justify-content:space-evenly}
+  .phone-key i.rest {height:14px}
+  .phone-feed>div {overflow:auto;gap:8px;padding:12px}
+  .phone-feed button {padding:10px 14px;white-space:nowrap}
+  .phone-feed>div button {border:var(--rule)}
+  .phone-feed [aria-pressed=true] {background:var(--ink);color:var(--paper)}
+  .phone-feed .phone-row {display:grid;grid-template-columns:40px 1fr auto;gap:12px;align-items:center;text-align:left;white-space:normal;width:100%;border-top:var(--rule);padding-block:16px}
+  .phone-row small,.phone-row em {display:block;font-style:normal;font-weight:400}
+  .phone-row em {color:var(--brand);font-size:12px}
+  #whim-workspace .phone-tabs ~ section .app-attendance-right-panel {
+    position:fixed;inset:auto 0 0;width:100%;height:auto;max-height:84dvh;z-index:80;
+    transform:translateY(100%);background:var(--paper);border-radius:24px 24px 0 0;overflow:hidden;
+  }
+  #whim-workspace .phone-tabs ~ section .app-attendance-right-panel.is-open {transform:none;box-shadow:0 0 0 100vmax #0009}
+  #whim-workspace .phone-tabs ~ section .app-attendance-right-panel-card {height:auto;max-height:84dvh;padding-bottom:env(safe-area-inset-bottom)}
+  .phone-tabs ~ section .app-attendance-activity-body {display:flex;flex-direction:column;gap:12px}
+  .phone-tabs ~ section .app-attendance-sidebar-detail-list {flex:none}
+  .phone-tabs ~ section .app-attendance-add-record-card {display:grid;grid-template-columns:1fr 1fr;gap:8px;order:1}
+  .phone-tabs ~ section .app-attendance-add-record-card button {padding:8px;min-height:46px;font-size:13px;border:var(--rule)}
+  .phone-tabs ~ section .app-attendance-add-record-trigger {grid-column:1/-1}
+  .phone-tabs ~ section .app-attendance-add-record-trigger-icon {display:none}
+}
+
+@media (max-width:720px) {
+  .app-dashboard-shell:has(.phone-tabs) .app-dashboard-profile-popover {
+    top:calc(100% + var(--foundation-space-8));
+    bottom:auto;
+    right:0;
+    max-width:76vw;
+  }
+  .phone-tabs ~ section .app-attendance-right-panel:not(.is-open) {visibility:hidden}
+  .phone-tabs ~ section .app-attendance-right-panel-header {min-height:56px}
+  .phone-tabs ~ section .app-attendance-right-panel-body {overflow-y:auto}
+  .phone-tabs ~ section .app-attendance-right-panel-body .app-button {width:100%}
+  .phone-tabs ~ section .app-attendance-add-record-card {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .phone-tabs ~ section .app-attendance-add-record-card button {min-width:0;white-space:normal}
+  .phone-week i[data-empty="true"] {background:var(--track)}
+}
+
+.app-dashboard-shell:has(.attendance-pending) .app-dashboard-identity-actions {
+  visibility: hidden;
+}
+
+.attendance-pending {
+  display: grid;
+  grid-template-columns: 36fr 64fr;
+  border-bottom: 1px solid var(--foundation-stroke-neutral);
+}
+
+.attendance-pending > div {
+  padding: var(--foundation-space-32);
+}
+
+.attendance-pending > div + div {
+  border-left: 1px solid var(--foundation-stroke-neutral);
+}
+
+.attendance-pending > div::before,
+.attendance-pending > div::after {
+  content: "";
+  display: block;
+  background: var(--foundation-stroke-neutral);
+  border-radius: var(--field-radius);
+  height: var(--foundation-space-16);
+  width: 40%;
+}
+
+.attendance-pending > div::after {
+  margin-block: var(--foundation-space-24);
+  width: 100%;
+  height: 3rem;
+}
+
+@media (max-width: 720px) {
+  #whim-workspace:has(.attendance-pending) .app-dashboard-identity-panel {
+    position: relative;
+    inset: auto;
+    width: 100%;
+  }
+
+  .attendance-pending {
+    grid-template-columns: 1fr;
+  }
+
+  .attendance-pending > div {
+    padding: var(--foundation-space-16);
+  }
+
+  .attendance-pending > div + div {
+    border-left: none;
+    border-top: 1px solid var(--foundation-stroke-neutral);
+  }
+}
+
+.app-attendance-record-dialog:has(.missed-entry-heading) {
+  border-radius: var(--foundation-radius-8);
+  padding: clamp(var(--foundation-space-16), 5vw, var(--foundation-space-24));
+}
+
+.missed-entry-heading h3 {
+  font-size: var(--foundation-type-24, 24px);
+  font-weight: 600;
+  letter-spacing: -.04em;
+  line-height: 1.2;
+}
+
+.missed-entry-heading p, .entry-reason {
+  color: var(--muted);
+  font-size: var(--foundation-type-14);
+}
+
+.entry-reason {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+
+.missed-entry-heading ~ .app-attendance-add-record-types {
+  gap: var(--foundation-space-8);
+}
+
+.missed-entry-heading ~ div .app-attendance-add-record-type {
+  --entry-accent: var(--status-present);
+  border-radius: var(--field-radius);
+  background: transparent;
+  padding-inline: var(--foundation-space-8);
+  font-weight: 600;
+  min-height: var(--field-height);
+}
+
+.missed-entry-heading ~ div [data-type="OUT"] {
+  --entry-accent: var(--status-departure);
+}
+
+.missed-entry-heading ~ div .app-attendance-add-record-type[aria-pressed="true"] {
+  border-color: var(--entry-accent);
+  background: color-mix(in srgb, var(--entry-accent) 12%, transparent);
+}
+
+.missed-entry-heading ~ .app-field {
+  gap: var(--foundation-space-6);
+  min-width: 0;
+}
+
+.missed-entry-heading ~ .app-field .app-input {
+  background: var(--paper);
+}
+
+.missed-entry-heading ~ .app-attendance-add-record-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.missed-entry-heading ~ .app-attendance-add-record-actions .app-button {
+  width: auto;
+  min-height: var(--field-height);
+  padding-inline: var(--foundation-space-16);
+}
+
+.shift-key {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--foundation-space-6);
+}
+
+.shift-key::before, .shift-window {
+  border: 1px dashed var(--muted);
+  border-radius: var(--field-radius);
+  opacity: .65;
+}
+
+.shift-key::before { content: ""; width: 1.5em; height: 1em; }
+.shift-window { position: absolute; inset-block: var(--foundation-space-4); }

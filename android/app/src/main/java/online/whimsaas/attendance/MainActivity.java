@@ -1,6 +1,7 @@
 package online.whimsaas.attendance;
 
 import android.Manifest;
+import org.json.JSONObject;
 import android.app.*;
 import android.content.*;
 import android.graphics.*;
@@ -39,7 +40,7 @@ public class MainActivity extends Activity {
     private int connectionId;
     private TextView summary, position;
 
-    private boolean registering;
+    private boolean registering, officeUnavailable;
     private final SharedPreferences.OnSharedPreferenceChangeListener updates=(p,key)->refresh();
 
     int dp(int n) { return Math.round(n*getResources().getDisplayMetrics().density); }
@@ -117,6 +118,8 @@ public class MainActivity extends Activity {
     void expired(){
         connectionId++; connecting=false; connectedSession="";
         if(prefs.getBoolean("active",false))OfficeFence.pause(this);
+        finder.cancel();
+        if(picker!=null)picker.dismiss();
         Account.clear(); openCalendar();
     }
     void applyPalette(int paper,int ink,int border,Typeface font){
@@ -128,6 +131,7 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(paper); getWindow().setNavigationBarColor(paper);
     }
     void tabs(boolean office) {
+        nav.setVisibility(office?View.VISIBLE:View.GONE);
         automation.setVisibility(office?View.VISIBLE:View.GONE);
         calendar.view.setVisibility(office?View.GONE:View.VISIBLE);
         for(Button b:new Button[]{calendarTab,officeTab}) {
@@ -156,6 +160,7 @@ public class MainActivity extends Activity {
             catch(Account.SignedOut e){expired=true;}
             catch(Exception ignored){}
             final String token=value;
+            JSONObject office=token==null||token.isEmpty()?null:OfficeSync.fetch(session);
             final boolean signedOut=expired;
             runOnUiThread(()->{
                 if(isDestroyed() || connectionId!=id)return;
@@ -174,12 +179,37 @@ public class MainActivity extends Activity {
                 }else if(token!=null){
                     prefs.edit().putString("token",token).remove("notice").apply();
                     connectedSession=session;
+                    boolean restored=OfficeSync.restore(prefs,token,office);
+                    if(prefs.contains("pendingOffice"))syncOffice();
+                    officeUnavailable=office==null;
+                    if(officeUnavailable)prefs.edit().putString("notice","Account office unavailable. Retry sync when connected.").apply();
+                    if(restored && prefs.getBoolean("resumeOffice",false) && !prefs.getBoolean("active",false)){
+                        if(OfficeFence.allowed(this) && (Build.VERSION.SDK_INT<28 ||
+                            getSystemService(LocationManager.class).isLocationEnabled())){
+                            enable();
+                        }else{
+                            waitingForOffice=true;
+                            prefs.edit().putString("notice","Office restored. Enable automation to finish location access.").apply();
+                        }
+                    }
                 }
                 if(waitingForOffice){showOffice();refresh();}
             });
         },"whim-account").start();
     }
 
+    void syncOffice(){
+        String session=connectedSession;
+        OfficeSync.save(prefs,session,()->{
+            if(isDestroyed()||!session.equals(connectedSession))return;
+            if(!prefs.contains("pendingOffice") && officeUnavailable){
+                officeUnavailable=false;
+                prefs.edit().remove("notice").apply();
+            }
+            if(automation.isShown() && !finding){showOffice();refresh();}
+            if(prefs.contains("pendingOffice"))message("Office saved on phone. Retry account sync in Office setup.");
+        });
+    }
     void showOffice() {
         tabs(true); form.removeAllViews(); position=null;locationNote=null;locateButton=null;enableButton=null;
         text(form,getString(R.string.app_name),12,true).setTextColor(ORANGE);
@@ -219,15 +249,40 @@ public class MainActivity extends Activity {
                 RadioButton b=new RadioButton(this); b.setText(n+" metres"+(n==150?"  ·  Recommended":""));
                 b.setTextColor(INK); b.setMinHeight(dp(44)); b.setId(View.generateViewId()); b.setTextColor(INK); radii.addView(b);
                 b.setChecked(n==prefs.getInt("radius",150));
-                b.setOnCheckedChangeListener((v,checked)->{if(checked)prefs.edit().putInt("radius",n).apply();});
+                b.setOnCheckedChangeListener((v,checked)->{if(checked){prefs.edit().putInt("radius",n).apply();syncOffice();}});
             }
             add(office,radii,8);
         }
+        boolean syncing=prefs.getBoolean("syncOffice",false);
+        text(office,syncing?"Your office pin, radius and automation preference sync with your account.":
+            "Save your office pin, radius and automation preference to restore them after signing in on another phone.",14,false);
+        if(!syncing||prefs.contains("pendingOffice")){
+            add(office,button(syncing?"Retry account sync":"Save office to account",false,v->{
+                if(!prefs.contains("lat")){message("Choose your office first.");return;}
+                if(!syncing)prefs.edit().putBoolean("syncOffice",true).putBoolean("resumeOffice",active).apply();
+                v.setEnabled(false);syncOffice();
+            }),GAP);
+        }
+        if(officeUnavailable && !connecting)add(office,button("Refresh account settings",false,v->{
+            connectedSession="";connect();
+        }),GAP);
         LinearLayout privacy=card("Automatic check-in and out");
         text(privacy,"Allow precise location all the time to check in when you arrive and check out when you leave. Your phone sends the event and time to WHIM. Starting inside the office can check you in immediately.",14,false);
         text(privacy,"Pausing stops new events. Queued events still sync. Signing out pauses automation.",14,false);
         enableButton=button(active?"Pause automation":"Enable automation",true,v->{
-            if(active){OfficeFence.pause(this);showOffice();refresh();} else enable();
+            if(active){
+                OfficeFence.pause(this);
+                prefs.edit().putBoolean("resumeOffice",false).apply();
+                syncOffice();showOffice();refresh();
+            } else if(!syncing && prefs.contains("lat")){
+                new AlertDialog.Builder(this).setTitle("Save office to your account?")
+                    .setMessage("Sync this pin, radius and automation preference so WHIM can restore them after sign-in.")
+                    .setNegativeButton("This phone only",(dialog,which)->enable())
+                    .setPositiveButton("Save to account",(dialog,which)->{
+                        prefs.edit().putBoolean("syncOffice",true).putBoolean("resumeOffice",false).apply();
+                        syncOffice();enable();
+                    }).show();
+            } else enable();
         });
         enableButton.setEnabled(active || (ready && !finding));
         add(privacy,enableButton,GAP);
@@ -255,8 +310,9 @@ public class MainActivity extends Activity {
     }
     void savePosition(double lat,double lng){
         if(!Double.isFinite(lat)||!Double.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)throw new IllegalArgumentException();
-        if(prefs.getBoolean("active",false))return;
+        if(prefs.getBoolean("active",false)||connectedSession.isEmpty()||!connectedSession.equals(Account.cookie()))return;
         prefs.edit().putString("lat",Double.toString(lat)).putString("lng",Double.toString(lng)).remove("last").remove("time").apply();
+        syncOffice();
     }
     private OfficeMap picker;
     void pickOffice(){
@@ -324,14 +380,20 @@ public class MainActivity extends Activity {
         registering=true;
         String generation=UUID.randomUUID().toString();
         prefs.edit().putString("generation",generation).putBoolean("active",true).remove("notice").apply();
-        showOffice();refresh();
+        if(waitingForOffice){showOffice();refresh();}
         OfficeFence.register(this).addOnCompleteListener(task->{
             registering=false;
             if(!generation.equals(prefs.getString("generation","")))return;
             if(!task.isSuccessful()){
                 prefs.edit().putBoolean("active",false).putString("notice","Registration failed. Check location and Google Play services.").apply();
                 showOffice();refresh();
-            }else{Delivery.schedule(this);message("Office automation enabled");}
+            }else{
+                if(!prefs.getBoolean("resumeOffice",false)){
+                    prefs.edit().putBoolean("resumeOffice",true).apply();
+                    syncOffice();
+                }
+                Delivery.schedule(this);message("Office automation enabled");
+            }
         });
     }
     @Override protected void onPause(){
@@ -342,7 +404,7 @@ public class MainActivity extends Activity {
         super.onResume();
         calendar.feed.resume();
         if(calendar.view.isShown())calendar.resume();
-        if(prefs.getBoolean("active",false)&&!OfficeFence.allowed(this)){
+        if(!connectedSession.isEmpty()&&prefs.getBoolean("active",false)&&!OfficeFence.allowed(this)){
             OfficeFence.pause(this);showOffice();
         }
         refresh();
